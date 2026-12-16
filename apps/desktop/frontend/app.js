@@ -2,6 +2,16 @@
   const invoke = window.__TAURI__?.core?.invoke;
   const listen = window.__TAURI__?.event?.listen;
 
+  const ICONS = {
+    sun: `<svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`,
+    moon: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>`,
+    lock: `<svg class="svg-icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+    unlock: `<svg class="svg-icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/></svg>`,
+    pin: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h1V3H7v2h1a1 1 0 0 1 1 1Z"/></svg>`,
+    edit: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
+    trash: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+  };
+
   const COLOR_LABELS = {
     blue: "Công việc",
     red: "Quan trọng",
@@ -20,18 +30,18 @@
 
   // 12 Con Giáp Việt Nam (Mão = Mèo, Sửu = Trâu) tương ứng (lunarYear + 8) % 12
   const ZODIAC_LIST = [
-    { key: "01-ty", chi: "Tý", animal: "Chuột", emoji: "🐭", file: "images/zodiac/01-ty.svg" },
-    { key: "02-suu", chi: "Sửu", animal: "Trâu", emoji: "🐃", file: "images/zodiac/02-suu.svg" },
-    { key: "03-dan", chi: "Dần", animal: "Hổ", emoji: "🐯", file: "images/zodiac/03-dan.svg" },
-    { key: "04-mao", chi: "Mão", animal: "Mèo", emoji: "🐱", file: "images/zodiac/04-mao.svg" },
-    { key: "05-thin", chi: "Thìn", animal: "Rồng", emoji: "🐉", file: "images/zodiac/05-thin.svg" },
-    { key: "06-ty", chi: "Tỵ", animal: "Rắn", emoji: "🐍", file: "images/zodiac/06-ty.svg" },
-    { key: "07-ngo", chi: "Ngọ", animal: "Ngựa", emoji: "🐴", file: "images/zodiac/07-ngo.svg" },
-    { key: "08-mui", chi: "Mùi", animal: "Dê", emoji: "🐐", file: "images/zodiac/08-mui.svg" },
-    { key: "09-than", chi: "Thân", animal: "Khỉ", emoji: "🐵", file: "images/zodiac/09-than.svg" },
-    { key: "10-dau", chi: "Dậu", animal: "Gà", emoji: "🐓", file: "images/zodiac/10-dau.svg" },
-    { key: "11-tuat", chi: "Tuất", animal: "Chó", emoji: "🐶", file: "images/zodiac/11-tuat.svg" },
-    { key: "12-hoi", chi: "Hợi", animal: "Lợn", emoji: "🐷", file: "images/zodiac/12-hoi.svg" },
+    { key: "01-ty", chi: "Tý", animal: "Chuột", file: "images/zodiac/01-ty.svg" },
+    { key: "02-suu", chi: "Sửu", animal: "Trâu", file: "images/zodiac/02-suu.svg" },
+    { key: "03-dan", chi: "Dần", animal: "Hổ", file: "images/zodiac/03-dan.svg" },
+    { key: "04-mao", chi: "Mão", animal: "Mèo", file: "images/zodiac/04-mao.svg" },
+    { key: "05-thin", chi: "Thìn", animal: "Rồng", file: "images/zodiac/05-thin.svg" },
+    { key: "06-ty", chi: "Tỵ", animal: "Rắn", file: "images/zodiac/06-ty.svg" },
+    { key: "07-ngo", chi: "Ngọ", animal: "Ngựa", file: "images/zodiac/07-ngo.svg" },
+    { key: "08-mui", chi: "Mùi", animal: "Dê", file: "images/zodiac/08-mui.svg" },
+    { key: "09-than", chi: "Thân", animal: "Khỉ", file: "images/zodiac/09-than.svg" },
+    { key: "10-dau", chi: "Dậu", animal: "Gà", file: "images/zodiac/10-dau.svg" },
+    { key: "11-tuat", chi: "Tuất", animal: "Chó", file: "images/zodiac/11-tuat.svg" },
+    { key: "12-hoi", chi: "Hợi", animal: "Lợn", file: "images/zodiac/12-hoi.svg" },
   ];
 
   const state = {
@@ -47,12 +57,12 @@
     currentLunarYear: new Date().getFullYear(),
     background: {
       bg_key: "auto",
-      bg_opacity: 0.55,
+      bg_opacity: 0.65,
       custom_data_url: null,
     },
     desktop: {
       mode: "window",
-      opacity: 0.84,
+      opacity: 0.86,
       locked: false,
       autostart: false,
       show_notes_in_desktop: true,
@@ -73,6 +83,8 @@
     btnHideTray: document.getElementById("btn-hide-tray"),
     btnToDesktop: document.getElementById("btn-to-desktop"),
     btnOpenBg: document.getElementById("btn-open-bg"),
+    btnMoreMenu: document.getElementById("btn-more-menu"),
+    moreMenuPopover: document.getElementById("more-menu-popover"),
     zodiacBgLayer: document.getElementById("zodiac-bg-layer"),
     bgModal: document.getElementById("bg-modal"),
     btnCloseBgModal: document.getElementById("btn-close-bg-modal"),
@@ -120,6 +132,7 @@
     btnToday: document.getElementById("btn-today"),
     calendarGrid: document.getElementById("calendar-grid"),
 
+    detailDayBig: document.getElementById("detail-day-big"),
     detailWeekday: document.getElementById("detail-weekday"),
     detailSolar: document.getElementById("detail-solar"),
     detailTodayPill: document.getElementById("detail-today-pill"),
@@ -181,6 +194,10 @@
     return `${d}/${m}/${y}`;
   }
 
+  function closeMoreMenu() {
+    els.moreMenuPopover.classList.add("hidden");
+  }
+
   function initMonthSelectors() {
     for (let m = 1; m <= 12; m++) {
       const opt1 = document.createElement("option");
@@ -202,15 +219,16 @@
 
   function renderZodiacBackground() {
     const bg = state.background;
-    const opacity = Math.max(0.15, Math.min(1.0, Number(bg.bg_opacity) || 0.55));
+    const opacity = Math.max(0.15, Math.min(1.0, Number(bg.bg_opacity) || 0.65));
     document.documentElement.style.setProperty("--bg-image-opacity", String(opacity));
     els.sliderBgOpacity.value = String(Math.round(opacity * 100));
     els.bgOpacityVal.textContent = `${Math.round(opacity * 100)}%`;
 
     let imageUrl = "";
+    const isCustom = bg.bg_key === "custom" && Boolean(bg.custom_data_url);
     if (bg.bg_key === "none") {
       imageUrl = "";
-    } else if (bg.bg_key === "custom" && bg.custom_data_url) {
+    } else if (isCustom) {
       imageUrl = bg.custom_data_url;
     } else if (bg.bg_key === "auto") {
       imageUrl = zodiacForLunarYear(state.currentLunarYear).file;
@@ -219,6 +237,7 @@
       imageUrl = found ? found.file : "";
     }
 
+    document.body.classList.toggle("has-custom-bg", isCustom);
     if (imageUrl) {
       els.zodiacBgLayer.style.backgroundImage = `url("${imageUrl}")`;
       document.body.classList.add("has-zodiac-bg");
@@ -244,13 +263,13 @@
       btn.innerHTML = `
         <div class="zodiac-thumb" style="background-image:url('${z.file}')"></div>
         <div class="zodiac-tile-footer">
-          <span>${z.emoji} ${z.chi}</span>
+          <span>${z.chi}</span>
           <span class="zodiac-tile-sub">${z.animal}</span>
         </div>
       `;
       btn.addEventListener("click", async () => {
         await saveBackground(z.key, state.background.bg_opacity, null);
-        showToast(`Đã đổi hình nền: ${z.emoji} ${z.chi} (${z.animal})`);
+        showToast(`Đã đổi hình nền: ${z.chi} (${z.animal})`);
       });
       els.zodiacGrid.appendChild(btn);
     }
@@ -269,16 +288,16 @@
   function applyTheme(theme) {
     state.theme = theme === "dark" ? "dark" : "light";
     document.body.setAttribute("data-theme", state.theme);
-    const icon = state.theme === "dark" ? "☀️" : "🌙";
-    els.btnTheme.textContent = icon;
-    els.btnDesktopTheme.textContent = icon;
+    const svg = state.theme === "dark" ? ICONS.sun : ICONS.moon;
+    els.btnTheme.innerHTML = svg;
+    els.btnDesktopTheme.innerHTML = svg;
   }
 
   function showUpdateBanner(info) {
     if (!info || !info.has_update) return;
     state.pendingUpdate = info;
-    els.updateBannerDesc.textContent = `Phiên bản mới v${info.latest_version} (đang dùng v${info.current_version})${
-      info.asset_name ? ` · Tệp: ${info.asset_name}` : ""
+    els.updateBannerDesc.textContent = `Phiên bản v${info.latest_version} (đang dùng v${info.current_version})${
+      info.asset_name ? ` · ${info.asset_name}` : ""
     }`;
     els.btnInstallUpdate.classList.toggle("hidden", !info.download_url);
     els.updateBanner.classList.remove("hidden");
@@ -295,16 +314,16 @@
     if (status.last_error) {
       const cachedNote =
         status.cached_count > 0
-          ? ` (vẫn đang giữ ${status.cached_count} quy tắc từ bản cache trước)`
-          : " (vẫn đang dùng bộ lễ mặc định offline)";
-      els.syncStatusText.textContent = `⚠ Lỗi đồng bộ gần nhất: ${status.last_error}${cachedNote}`;
+          ? ` (vẫn giữ ${status.cached_count} quy tắc từ bản cache trước)`
+          : " (đang dùng bộ lễ mặc định offline)";
+      els.syncStatusText.textContent = `Lỗi đồng bộ gần nhất: ${status.last_error}${cachedNote}`;
       els.syncStatusText.classList.add("sync-err");
     } else if (status.cached_count > 0) {
       const src = status.source_name ? ` — ${status.source_name}` : "";
       const when = status.last_sync_at
         ? ` · Cập nhật lúc ${new Date(status.last_sync_at).toLocaleString("vi-VN")}`
         : "";
-      els.syncStatusText.textContent = `✓ Đã đồng bộ ${status.cached_count} ngày lễ bổ sung từ GitHub${src}${when}`;
+      els.syncStatusText.textContent = `Đã đồng bộ ${status.cached_count} ngày lễ bổ sung từ GitHub${src}${when}`;
       els.syncStatusText.classList.add("sync-ok");
     } else if (status.url) {
       els.syncStatusText.textContent =
@@ -329,22 +348,19 @@
     els.windowTopbar.classList.toggle("hidden", isDesktop);
     els.desktopBar.classList.toggle("hidden", !isDesktop);
 
-    document.documentElement.style.setProperty(
-      "--widget-alpha",
-      String(state.desktop.opacity)
-    );
+    document.documentElement.style.setProperty("--widget-alpha", String(state.desktop.opacity));
     els.desktopOpacitySlider.value = String(Math.round(state.desktop.opacity * 100));
 
     els.desktopDragHandle.classList.toggle("locked", state.desktop.locked);
     els.desktopLockBadge.classList.toggle("hidden", !state.desktop.locked);
-    els.btnDesktopLock.textContent = state.desktop.locked ? "🔒" : "🔓";
+    els.btnDesktopLock.innerHTML = state.desktop.locked ? ICONS.lock : ICONS.unlock;
     els.btnDesktopLock.title = state.desktop.locked
       ? "Đang khóa vị trí (nhấn để mở khóa kéo thả)"
       : "Đang mở khóa (nhấn để cố định vị trí)";
 
     els.btnDesktopNotes.textContent = state.desktop.show_notes_in_desktop
-      ? "📝 Ẩn ghi chú"
-      : "📝 Hiện ghi chú";
+      ? "Ẩn ghi chú"
+      : "Hiện ghi chú";
 
     els.chkAutostart.checked = Boolean(state.desktop.autostart);
 
@@ -373,7 +389,12 @@
     });
   }
 
-  function resetNoteForm(focusTitle = false) {
+  function openNoteForm(focusTitle = true) {
+    els.noteForm.classList.remove("hidden");
+    if (focusTitle) els.noteTitle.focus();
+  }
+
+  function closeNoteForm() {
     state.editingNoteId = null;
     els.noteId.value = "";
     els.noteTitle.value = "";
@@ -382,8 +403,7 @@
     els.notePinned.checked = false;
     setFormColor("blue");
     els.formModeTitle.textContent = "Thêm ghi chú mới";
-    els.btnCancelEdit.classList.add("hidden");
-    if (focusTitle) els.noteTitle.focus();
+    els.noteForm.classList.add("hidden");
   }
 
   function startEditNote(note) {
@@ -394,9 +414,8 @@
     els.noteLunarRecurring.checked = Boolean(note.is_lunar_recurring);
     els.notePinned.checked = Boolean(note.is_pinned);
     setFormColor(note.color_tag);
-    els.formModeTitle.textContent = `Đang sửa ghi chú #${note.id}`;
-    els.btnCancelEdit.classList.remove("hidden");
-    els.noteTitle.focus();
+    els.formModeTitle.textContent = `Chỉnh sửa ghi chú`;
+    openNoteForm(true);
   }
 
   async function refreshSummary() {
@@ -416,7 +435,6 @@
       month: state.viewMonth,
     });
 
-    // Cập nhật năm Âm lịch theo ngày giữa tháng để nền "Tự động theo năm Âm lịch" luôn khớp
     const midDay = grid.days.find((d) => d.is_current_month && d.solar_day === 15) || grid.days[15];
     if (midDay && midDay.lunar && midDay.lunar.year !== state.currentLunarYear) {
       state.currentLunarYear = midDay.lunar.year;
@@ -441,6 +459,7 @@
       const isSpecialLunar = day.lunar.day === 1 || day.lunar.day === 15;
       const hasPublicHoliday = day.holidays.some((h) => h.kind === "public_holiday");
       if (hasPublicHoliday) btn.classList.add("public-holiday");
+
       const firstHoliday =
         day.holidays.find((h) => h.kind === "public_holiday")?.name ||
         day.holidays.find((h) => h.kind === "company")?.name ||
@@ -479,7 +498,7 @@
           );
           btn.classList.add("selected");
         }
-        resetNoteForm(false);
+        closeNoteForm();
         await loadDayDetails(day.solar_date);
       });
 
@@ -488,7 +507,7 @@
           const updated = await invoke("set_desktop_show_notes", { show: true });
           applyDesktopState(updated);
         }
-        els.noteTitle.focus();
+        openNoteForm(true);
       });
 
       els.calendarGrid.appendChild(btn);
@@ -499,11 +518,18 @@
     const res = await invoke("get_day_details", { solarDate });
     const { day, notes } = res;
 
+    els.detailDayBig.textContent = String(day.solar_day).padStart(2, "0");
+    els.detailDayBig.classList.remove("monday", "saturday");
+    const isPubHol = day.holidays.some((h) => h.kind === "public_holiday");
+    if (!isPubHol && day.weekday_vi === "Thứ Hai") els.detailDayBig.classList.add("monday");
+    else if (!isPubHol && day.weekday_vi === "Thứ Bảy") els.detailDayBig.classList.add("saturday");
+
     els.detailWeekday.textContent = day.weekday_vi;
     els.detailWeekday.classList.remove("saturday", "sunday");
     if (day.weekday_vi === "Thứ Bảy") els.detailWeekday.classList.add("saturday");
-    else if (day.weekday_vi === "Chủ Nhật") els.detailWeekday.classList.add("sunday");
-    els.detailSolar.textContent = formatDisplayDate(day.solar_date);
+    else if (day.weekday_vi === "Chủ Nhật" || isPubHol) els.detailWeekday.classList.add("sunday");
+
+    els.detailSolar.textContent = `Tháng ${day.solar_month}, ${day.solar_year}`;
     els.detailTodayPill.classList.toggle("hidden", !day.is_today);
     els.detailLunarFull.textContent = `Âm lịch: ${day.lunar_full}`;
     els.canchiDay.textContent = `Ngày ${day.can_chi_day}`;
@@ -514,12 +540,12 @@
       els.detailHolidays.innerHTML = day.holidays
         .map((h) => {
           if (h.kind === "public_holiday") {
-            return `<span class="holiday-pill holiday-public">🇻🇳 Nghỉ lễ: ${escapeHtml(h.name)}</span>`;
+            return `<span class="holiday-pill holiday-public">Nghỉ lễ: ${escapeHtml(h.name)}</span>`;
           }
           if (h.kind === "company") {
-            return `<span class="holiday-pill holiday-company">🏢 Công ty: ${escapeHtml(h.name)}</span>`;
+            return `<span class="holiday-pill holiday-company">Công ty: ${escapeHtml(h.name)}</span>`;
           }
-          return `<span class="holiday-pill holiday-trad">✨ ${escapeHtml(h.name)}</span>`;
+          return `<span class="holiday-pill holiday-trad">${escapeHtml(h.name)}</span>`;
         })
         .join("");
     } else {
@@ -529,7 +555,7 @@
     els.dayNoteCount.textContent = `(${notes.length})`;
 
     if (notes.length === 0) {
-      els.dayNotesList.innerHTML = `<div class="empty-state">Chưa có ghi chú nào cho ngày này. Hãy thêm ghi chú bên dưới!</div>`;
+      els.dayNotesList.innerHTML = `<div class="empty-state">Chưa có ghi chú cho ngày này.<br/>Nhấn <strong>+ Thêm ghi chú</strong> hoặc nhấp đúp vào ngày để tạo mới.</div>`;
       return;
     }
 
@@ -540,17 +566,17 @@
       card.dataset.color = note.color_tag;
 
       const lunarTag = note.is_lunar_recurring
-        ? `<span class="meta-pill">🌙 Lặp Âm lịch (${note.lunar_day}/${note.lunar_month}${note.is_leap_month ? "N" : ""})</span>`
+        ? `<span class="meta-pill">Lặp ÂL ${note.lunar_day}/${note.lunar_month}${note.is_leap_month ? "N" : ""}</span>`
         : "";
-      const pinTag = note.is_pinned ? `<span class="meta-pill">📌 Đã ghim</span>` : "";
+      const pinTag = note.is_pinned ? `<span class="meta-pill">Đã ghim</span>` : "";
 
       card.innerHTML = `
         <div class="note-item-top">
           <div class="note-item-title">${escapeHtml(note.title)}</div>
           <div class="note-item-actions">
-            <button class="icon-action btn-pin" type="button" title="${note.is_pinned ? "Bỏ ghim" : "Ghim"}">📌</button>
-            <button class="icon-action btn-edit" type="button" title="Chỉnh sửa">✏️</button>
-            <button class="icon-action btn-delete" type="button" title="Xóa">🗑️</button>
+            <button class="icon-action btn-pin" type="button" title="${note.is_pinned ? "Bỏ ghim" : "Ghim"}">${ICONS.pin}</button>
+            <button class="icon-action btn-edit" type="button" title="Chỉnh sửa">${ICONS.edit}</button>
+            <button class="icon-action btn-delete" type="button" title="Xóa">${ICONS.trash}</button>
           </div>
         </div>
         ${note.content ? `<div class="note-item-content">${escapeHtml(note.content)}</div>` : ""}
@@ -567,14 +593,12 @@
         showToast(note.is_pinned ? "Đã bỏ ghim ghi chú" : "Đã ghim ghi chú");
       });
 
-      card.querySelector(".btn-edit").addEventListener("click", () => {
-        startEditNote(note);
-      });
+      card.querySelector(".btn-edit").addEventListener("click", () => startEditNote(note));
 
       card.querySelector(".btn-delete").addEventListener("click", async () => {
         if (!window.confirm(`Bạn có chắc chắn muốn xóa ghi chú "${note.title}"?`)) return;
         await invoke("delete_note", { id: note.id });
-        if (state.editingNoteId === note.id) resetNoteForm(false);
+        if (state.editingNoteId === note.id) closeNoteForm();
         await reloadAll();
         showToast("Đã xóa ghi chú");
       });
@@ -615,19 +639,20 @@
 
       card.innerHTML = `
         <div class="note-item-top">
-          <div class="note-item-title">${note.is_pinned ? "📌 " : ""}${escapeHtml(note.title)}</div>
+          <div class="note-item-title">${escapeHtml(note.title)}</div>
           <div class="note-item-actions">
-            <button class="icon-action btn-pin" type="button" title="Ghim / Bỏ ghim">📌</button>
-            <button class="icon-action btn-delete" type="button" title="Xóa">🗑️</button>
+            <button class="icon-action btn-pin" type="button" title="Ghim / Bỏ ghim">${ICONS.pin}</button>
+            <button class="icon-action btn-delete" type="button" title="Xóa">${ICONS.trash}</button>
           </div>
         </div>
         ${note.content ? `<div class="note-item-content">${escapeHtml(note.content)}</div>` : ""}
         <div class="note-item-meta">
           <span class="meta-pill">${escapeHtml(COLOR_LABELS[note.color_tag] || note.color_tag)}</span>
-          ${note.is_lunar_recurring ? `<span class="meta-pill">🌙 Lặp Âm lịch</span>` : ""}
+          ${note.is_pinned ? `<span class="meta-pill">Đã ghim</span>` : ""}
+          ${note.is_lunar_recurring ? `<span class="meta-pill">Lặp Âm lịch</span>` : ""}
         </div>
         <div class="archive-card-footer">
-          <span>📅 ${formatDisplayDate(note.solar_date)} ${lunarInfo ? `(${lunarInfo})` : ""}</span>
+          <span>${formatDisplayDate(note.solar_date)} ${lunarInfo ? `(${lunarInfo})` : ""}</span>
           <button class="btn-link btn-jump" type="button">Mở trên lịch →</button>
         </div>
       `;
@@ -682,8 +707,20 @@
     els.btnTheme.addEventListener("click", toggleTheme);
     els.btnDesktopTheme.addEventListener("click", toggleTheme);
 
-    // 12 Zodiac background picker modal
+    // Popover menu
+    els.btnMoreMenu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      els.moreMenuPopover.classList.toggle("hidden");
+    });
+    document.addEventListener("click", (e) => {
+      if (!els.moreMenuPopover.contains(e.target) && e.target !== els.btnMoreMenu) {
+        closeMoreMenu();
+      }
+    });
+
+    // 12 Zodiac background modal
     const openBgModal = () => {
+      closeMoreMenu();
       renderZodiacBackground();
       els.bgModal.classList.remove("hidden");
     };
@@ -699,7 +736,7 @@
     els.bgOptAuto.addEventListener("click", async () => {
       await saveBackground("auto", state.background.bg_opacity, null);
       const z = zodiacForLunarYear(state.currentLunarYear);
-      showToast(`Tự động theo năm Âm lịch (đang là ${z.emoji} ${z.chi} - ${z.animal})`);
+      showToast(`Tự động theo năm Âm lịch (${z.chi} - ${z.animal})`);
     });
 
     els.bgOptNone.addEventListener("click", async () => {
@@ -746,9 +783,10 @@
 
     // Dual-mode controls
     els.btnToDesktop.addEventListener("click", async () => {
+      closeMoreMenu();
       const updated = await invoke("set_window_mode", { mode: "desktop" });
       applyDesktopState(updated);
-      showToast("Đã ghim lịch trên màn hình nền Desktop (điều khiển thêm ở icon góc phải Taskbar)");
+      showToast("Đã ghim lịch trên màn hình nền Desktop");
     });
 
     els.btnToWindow.addEventListener("click", async () => {
@@ -780,7 +818,7 @@
       const next = !state.desktop.locked;
       const updated = await invoke("set_desktop_locked", { locked: next });
       applyDesktopState(updated);
-      showToast(next ? "Đã khóa vị trí lịch trên màn hình nền" : "Đã mở khóa — có thể kéo thả di chuyển lịch");
+      showToast(next ? "Đã khóa vị trí trên màn hình nền" : "Đã mở khóa — có thể kéo thả di chuyển");
     });
 
     els.btnDesktopNotes.addEventListener("click", async () => {
@@ -791,9 +829,7 @@
 
     els.chkAutostart.addEventListener("change", async () => {
       try {
-        const updated = await invoke("set_autostart", {
-          enabled: els.chkAutostart.checked,
-        });
+        const updated = await invoke("set_autostart", { enabled: els.chkAutostart.checked });
         applyDesktopState(updated);
         showToast(
           updated.autostart
@@ -840,7 +876,7 @@
         return;
       }
       els.btnSyncHolidays.disabled = true;
-      els.btnSyncHolidays.textContent = "⏳ Đang đồng bộ...";
+      els.btnSyncHolidays.textContent = "Đang đồng bộ...";
       try {
         const status = await invoke("sync_holidays_now", { url: urlVal });
         applyHolidaySyncStatus(status);
@@ -850,7 +886,7 @@
         showToast(`Không thể đồng bộ: ${err}`);
       } finally {
         els.btnSyncHolidays.disabled = false;
-        els.btnSyncHolidays.textContent = "🔄 Đồng bộ ngay";
+        els.btnSyncHolidays.textContent = "Đồng bộ ngay";
       }
     });
 
@@ -865,12 +901,12 @@
       }
     });
 
-    // GitHub Releases Update Checker & 1-click Installer
+    // GitHub Releases Update Checker
     async function runManualUpdateCheck() {
+      closeMoreMenu();
       els.btnCheckUpdate.disabled = true;
-      els.btnTopbarCheckUpdate.disabled = true;
-      els.btnCheckUpdate.textContent = "⏳ Đang kiểm tra...";
-      els.btnTopbarCheckUpdate.textContent = "⏳ Kiểm tra...";
+      els.btnCheckUpdate.textContent = "Đang kiểm tra...";
+      showToast("Đang kiểm tra phiên bản mới trên GitHub...");
       try {
         const info = await invoke("check_app_update");
         if (info.has_update) {
@@ -883,9 +919,7 @@
         showToast(`Không kiểm tra được cập nhật: ${err}`);
       } finally {
         els.btnCheckUpdate.disabled = false;
-        els.btnTopbarCheckUpdate.disabled = false;
-        els.btnCheckUpdate.textContent = "🔍 Kiểm tra cập nhật ứng dụng";
-        els.btnTopbarCheckUpdate.textContent = "🔄 Cập nhật";
+        els.btnCheckUpdate.textContent = "Kiểm tra cập nhật ứng dụng";
       }
     }
 
@@ -896,7 +930,7 @@
       const upd = state.pendingUpdate;
       if (!upd?.download_url) return;
       els.btnInstallUpdate.disabled = true;
-      els.btnInstallUpdate.textContent = "⏳ Đang tải bản cập nhật...";
+      els.btnInstallUpdate.textContent = "Đang tải...";
       try {
         const savedPath = await invoke("download_and_install_update", {
           downloadUrl: upd.download_url,
@@ -907,7 +941,7 @@
         showToast(`Lỗi tải bản cập nhật: ${err}`);
       } finally {
         els.btnInstallUpdate.disabled = false;
-        els.btnInstallUpdate.textContent = "⬇ Tải & Cài đặt ngay";
+        els.btnInstallUpdate.textContent = "Tải & Cài đặt ngay";
       }
     });
 
@@ -925,6 +959,7 @@
       els.updateBanner.classList.add("hidden");
     });
 
+    // Month nav
     els.btnPrevMonth.addEventListener("click", async () => {
       if (state.viewMonth === 1) {
         state.viewMonth = 12;
@@ -963,13 +998,16 @@
       state.viewYear = y;
       state.viewMonth = m;
       state.selectedDate = state.today;
-      resetNoteForm(false);
+      closeNoteForm();
       await loadMonthGrid();
       await loadDayDetails(state.today);
     });
 
-    els.btnNewNote.addEventListener("click", () => resetNoteForm(true));
-    els.btnCancelEdit.addEventListener("click", () => resetNoteForm(false));
+    els.btnNewNote.addEventListener("click", () => {
+      closeNoteForm();
+      openNoteForm(true);
+    });
+    els.btnCancelEdit.addEventListener("click", closeNoteForm);
 
     els.colorPicker.querySelectorAll(".color-opt").forEach((btn) => {
       btn.addEventListener("click", () => setFormColor(btn.dataset.color));
@@ -1011,7 +1049,7 @@
           });
           showToast("Đã lưu ghi chú mới");
         }
-        resetNoteForm(false);
+        closeNoteForm();
         await reloadAll();
       } catch (err) {
         showToast(`Lỗi: ${err}`);
@@ -1049,6 +1087,7 @@
     });
 
     els.btnExport.addEventListener("click", async () => {
+      closeMoreMenu();
       try {
         const res = await invoke("export_notes_backup");
         const blob = new Blob([res.json_content], { type: "application/json;charset=utf-8" });
@@ -1069,6 +1108,7 @@
     });
 
     els.btnImport.addEventListener("click", () => {
+      closeMoreMenu();
       els.importFileInput.value = "";
       els.importFileInput.click();
     });
@@ -1090,6 +1130,11 @@
     });
 
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeMoreMenu();
+        closeBgModal();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (state.desktop.mode === "desktop") {

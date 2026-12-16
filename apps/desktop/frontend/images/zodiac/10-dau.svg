@@ -1,62 +1,55 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#581c87"/>
-      <stop offset="55%" stop-color="#7e22ce"/>
-      <stop offset="100%" stop-color="#581c87"/>
+      <stop offset="0%" stop-color="#fdf4ff"/>
+      <stop offset="55%" stop-color="#fae8ff"/>
+      <stop offset="100%" stop-color="#fdf4ff"/>
     </linearGradient>
-    <radialGradient id="glow" cx="34%" cy="54%" r="46%">
-      <stop offset="0%" stop-color="#f472b6" stop-opacity="0.38"/>
-      <stop offset="65%" stop-color="#f472b6" stop-opacity="0.08"/>
-      <stop offset="100%" stop-color="#f472b6" stop-opacity="0"/>
+    <radialGradient id="wash1" cx="33%" cy="54%" r="42%">
+      <stop offset="0%" stop-color="#e879f9" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#e879f9" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#e879f9" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glow2" cx="82%" cy="22%" r="40%">
-      <stop offset="0%" stop-color="#fce7f3" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#fce7f3" stop-opacity="0"/>
+    <radialGradient id="wash2" cx="85%" cy="18%" r="36%">
+      <stop offset="0%" stop-color="#86198f" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#86198f" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="silk" width="80" height="80" patternUnits="userSpaceOnUse">
-      <circle cx="40" cy="40" r="38" fill="none" stroke="#fce7f3" stroke-opacity="0.045" stroke-width="1"/>
-      <circle cx="0" cy="0" r="38" fill="none" stroke="#fce7f3" stroke-opacity="0.035" stroke-width="1"/>
-      <circle cx="80" cy="80" r="38" fill="none" stroke="#fce7f3" stroke-opacity="0.035" stroke-width="1"/>
-    </pattern>
   </defs>
 
   <rect width="1600" height="900" fill="url(#bg)"/>
-  <rect width="1600" height="900" fill="url(#silk)"/>
-  <rect width="1600" height="900" fill="url(#glow)"/>
-  <rect width="1600" height="900" fill="url(#glow2)"/>
+  <rect width="1600" height="900" fill="url(#wash1)"/>
+  <rect width="1600" height="900" fill="url(#wash2)"/>
 
-  <!-- Decorative traditional clouds -->
-  <g fill="none" stroke="#fce7f3" stroke-opacity="0.15" stroke-width="3" stroke-linecap="round">
-    <path d="M-40,180 Q90,120 220,170 T480,155 T760,190"/>
-    <path d="M40,810 Q200,750 380,805 T780,775"/>
-    <path d="M980,760 Q1120,700 1260,750 T1560,720"/>
+  <!-- Subtle watercolor clouds -->
+  <g fill="none" stroke="#86198f" stroke-opacity="0.09" stroke-width="2.5" stroke-linecap="round">
+    <path d="M-30,170 Q110,125 250,165 T540,150 T820,185"/>
+    <path d="M40,815 Q220,765 400,810 T820,785"/>
   </g>
 
-  <!-- Dong Son sun rays ring centered behind the calendar grid (left side) -->
-  <g transform="translate(536, 485)" opacity="0.30">
-    <circle r="310" fill="none" stroke="#f472b6" stroke-width="2.5" stroke-dasharray="6 10"/>
-    <circle r="260" fill="none" stroke="#fce7f3" stroke-width="1.8"/>
-    <circle r="205" fill="#f472b6" fill-opacity="0.15" stroke="#f472b6" stroke-width="2.5"/>
+  <!-- Minimalist Dong Son geometric halo on left-center behind calendar -->
+  <g transform="translate(536, 485)" opacity="0.26">
+    <circle r="300" fill="none" stroke="#86198f" stroke-width="1.5" stroke-dasharray="5 9"/>
+    <circle r="250" fill="#e879f9" fill-opacity="0.08" stroke="#86198f" stroke-width="1.2"/>
+    <circle r="195" fill="none" stroke="#e879f9" stroke-width="2"/>
   </g>
 
-  <!-- Stylized Zodiac Emblem centered at (536, 485) scaled slightly larger -->
-  <g transform="translate(536, 470) scale(1.25) translate(-175, -175)">
-    <path d="M145,115 C155,85 180,85 188,108 C205,98 220,112 212,132 C230,155 225,210 185,232 C145,242 115,215 115,175 C115,145 130,130 145,115 Z" fill="#fce7f3" fill-opacity="0.20" stroke="#f472b6" stroke-opacity="0.85" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stylized Zodiac Emblem -->
+  <g transform="translate(536, 468) scale(1.22) translate(-175, -175)">
+    <path d="M145,115 C155,85 180,85 188,108 C205,98 220,112 212,132 C230,155 225,210 185,232 C145,242 115,215 115,175 C115,145 130,130 145,115 Z" fill="#e879f9" fill-opacity="0.16" stroke="#86198f" stroke-opacity="0.48" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
-  <!-- Traditional seal & Vietnamese Zodiac calligraphy centered behind calendar -->
+  <!-- Subtle calligraphy watermark & Vietnamese label -->
   <g transform="translate(536, 495)" text-anchor="middle">
-    <text y="16" font-family="Georgia, serif" font-size="150" font-weight="700" fill="#fce7f3" fill-opacity="0.18">雞</text>
-    <text y="188" font-family="Segoe UI, sans-serif" font-size="40" font-weight="800" letter-spacing="10" fill="#fce7f3" fill-opacity="0.65">DẬU · GÀ</text>
+    <text y="14" font-family="Georgia, serif" font-size="146" font-weight="700" fill="#86198f" fill-opacity="0.08">雞</text>
+    <text y="185" font-family="Segoe UI, sans-serif" font-size="34" font-weight="700" letter-spacing="10" fill="#86198f" fill-opacity="0.32">DẬU · GÀ</text>
   </g>
 
-  <!-- Subtle corner blossom dots -->
-  <g fill="#f472b6" fill-opacity="0.30">
-    <circle cx="95" cy="120" r="6"/>
-    <circle cx="120" cy="102" r="4"/>
-    <circle cx="140" cy="132" r="5"/>
-    <circle cx="960" cy="140" r="6"/>
-    <circle cx="988" cy="162" r="4"/>
+  <!-- Delicate corner blossom petals -->
+  <g fill="#86198f" fill-opacity="0.15">
+    <circle cx="92" cy="128" r="5"/>
+    <circle cx="114" cy="112" r="3.5"/>
+    <circle cx="132" cy="136" r="4"/>
+    <circle cx="945" cy="138" r="5"/>
+    <circle cx="968" cy="158" r="3.5"/>
   </g>
 </svg>
