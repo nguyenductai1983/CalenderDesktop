@@ -18,6 +18,22 @@
     amber: "#d97706",
   };
 
+  // 12 Con Giáp Việt Nam (Mão = Mèo, Sửu = Trâu) tương ứng (lunarYear + 8) % 12
+  const ZODIAC_LIST = [
+    { key: "01-ty", chi: "Tý", animal: "Chuột", emoji: "🐭", file: "images/zodiac/01-ty.svg" },
+    { key: "02-suu", chi: "Sửu", animal: "Trâu", emoji: "🐃", file: "images/zodiac/02-suu.svg" },
+    { key: "03-dan", chi: "Dần", animal: "Hổ", emoji: "🐯", file: "images/zodiac/03-dan.svg" },
+    { key: "04-mao", chi: "Mão", animal: "Mèo", emoji: "🐱", file: "images/zodiac/04-mao.svg" },
+    { key: "05-thin", chi: "Thìn", animal: "Rồng", emoji: "🐉", file: "images/zodiac/05-thin.svg" },
+    { key: "06-ty", chi: "Tỵ", animal: "Rắn", emoji: "🐍", file: "images/zodiac/06-ty.svg" },
+    { key: "07-ngo", chi: "Ngọ", animal: "Ngựa", emoji: "🐴", file: "images/zodiac/07-ngo.svg" },
+    { key: "08-mui", chi: "Mùi", animal: "Dê", emoji: "🐐", file: "images/zodiac/08-mui.svg" },
+    { key: "09-than", chi: "Thân", animal: "Khỉ", emoji: "🐵", file: "images/zodiac/09-than.svg" },
+    { key: "10-dau", chi: "Dậu", animal: "Gà", emoji: "🐓", file: "images/zodiac/10-dau.svg" },
+    { key: "11-tuat", chi: "Tuất", animal: "Chó", emoji: "🐶", file: "images/zodiac/11-tuat.svg" },
+    { key: "12-hoi", chi: "Hợi", animal: "Lợn", emoji: "🐷", file: "images/zodiac/12-hoi.svg" },
+  ];
+
   const state = {
     activeView: "calendar",
     today: "",
@@ -28,6 +44,12 @@
     editingNoteId: null,
     theme: "light",
     pendingUpdate: null,
+    currentLunarYear: new Date().getFullYear(),
+    background: {
+      bg_key: "auto",
+      bg_opacity: 0.38,
+      custom_data_url: null,
+    },
     desktop: {
       mode: "window",
       opacity: 0.84,
@@ -45,10 +67,22 @@
     desktopOpacitySlider: document.getElementById("desktop-opacity-slider"),
     btnDesktopNotes: document.getElementById("btn-desktop-notes"),
     btnDesktopLock: document.getElementById("btn-desktop-lock"),
+    btnDesktopBg: document.getElementById("btn-desktop-bg"),
     btnDesktopTheme: document.getElementById("btn-desktop-theme"),
     btnToWindow: document.getElementById("btn-to-window"),
     btnHideTray: document.getElementById("btn-hide-tray"),
     btnToDesktop: document.getElementById("btn-to-desktop"),
+    btnOpenBg: document.getElementById("btn-open-bg"),
+    zodiacBgLayer: document.getElementById("zodiac-bg-layer"),
+    bgModal: document.getElementById("bg-modal"),
+    btnCloseBgModal: document.getElementById("btn-close-bg-modal"),
+    bgOptAuto: document.getElementById("bg-opt-auto"),
+    bgOptNone: document.getElementById("bg-opt-none"),
+    btnUploadBg: document.getElementById("btn-upload-bg"),
+    inputCustomBg: document.getElementById("input-custom-bg"),
+    sliderBgOpacity: document.getElementById("slider-bg-opacity"),
+    bgOpacityVal: document.getElementById("bg-opacity-val"),
+    zodiacGrid: document.getElementById("zodiac-grid"),
     chkAutostart: document.getElementById("chk-autostart"),
 
     inputHolidayUrl: document.getElementById("input-holiday-url"),
@@ -159,6 +193,77 @@
       opt2.textContent = `Tháng ${m}`;
       els.archiveMonth.appendChild(opt2);
     }
+  }
+
+  function zodiacForLunarYear(lunarYear) {
+    const idx = ((lunarYear + 8) % 12 + 12) % 12;
+    return ZODIAC_LIST[idx] || ZODIAC_LIST[0];
+  }
+
+  function renderZodiacBackground() {
+    const bg = state.background;
+    const opacity = Math.max(0.12, Math.min(0.85, Number(bg.bg_opacity) || 0.38));
+    document.documentElement.style.setProperty("--bg-image-opacity", String(opacity));
+    els.sliderBgOpacity.value = String(Math.round(opacity * 100));
+    els.bgOpacityVal.textContent = `${Math.round(opacity * 100)}%`;
+
+    let imageUrl = "";
+    if (bg.bg_key === "none") {
+      imageUrl = "";
+    } else if (bg.bg_key === "custom" && bg.custom_data_url) {
+      imageUrl = bg.custom_data_url;
+    } else if (bg.bg_key === "auto") {
+      imageUrl = zodiacForLunarYear(state.currentLunarYear).file;
+    } else {
+      const found = ZODIAC_LIST.find((z) => z.key === bg.bg_key);
+      imageUrl = found ? found.file : "";
+    }
+
+    if (imageUrl) {
+      els.zodiacBgLayer.style.backgroundImage = `url("${imageUrl}")`;
+      document.body.classList.add("has-zodiac-bg");
+    } else {
+      els.zodiacBgLayer.style.backgroundImage = "none";
+      document.body.classList.remove("has-zodiac-bg");
+    }
+
+    els.bgOptAuto.classList.toggle("active", bg.bg_key === "auto");
+    els.bgOptNone.classList.toggle("active", bg.bg_key === "none");
+    els.zodiacGrid.querySelectorAll(".zodiac-tile").forEach((tile) => {
+      tile.classList.toggle("active", tile.dataset.bg === bg.bg_key);
+    });
+  }
+
+  function initZodiacPickerGrid() {
+    els.zodiacGrid.innerHTML = "";
+    for (const z of ZODIAC_LIST) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "zodiac-tile";
+      btn.dataset.bg = z.key;
+      btn.innerHTML = `
+        <div class="zodiac-thumb" style="background-image:url('${z.file}')"></div>
+        <div class="zodiac-tile-footer">
+          <span>${z.emoji} ${z.chi}</span>
+          <span class="zodiac-tile-sub">${z.animal}</span>
+        </div>
+      `;
+      btn.addEventListener("click", async () => {
+        await saveBackground(z.key, state.background.bg_opacity, null);
+        showToast(`Đã đổi hình nền: ${z.emoji} ${z.chi} (${z.animal})`);
+      });
+      els.zodiacGrid.appendChild(btn);
+    }
+  }
+
+  async function saveBackground(bgKey, bgOpacity, customDataUrl) {
+    const saved = await invoke("set_background_settings", {
+      bgKey,
+      bgOpacity,
+      customDataUrl,
+    });
+    state.background = saved;
+    renderZodiacBackground();
   }
 
   function applyTheme(theme) {
@@ -310,6 +415,15 @@
       year: state.viewYear,
       month: state.viewMonth,
     });
+
+    // Cập nhật năm Âm lịch theo ngày giữa tháng để nền "Tự động theo năm Âm lịch" luôn khớp
+    const midDay = grid.days.find((d) => d.is_current_month && d.solar_day === 15) || grid.days[15];
+    if (midDay && midDay.lunar && midDay.lunar.year !== state.currentLunarYear) {
+      state.currentLunarYear = midDay.lunar.year;
+      if (state.background.bg_key === "auto") {
+        renderZodiacBackground();
+      }
+    }
 
     els.calendarGrid.innerHTML = "";
 
@@ -567,6 +681,68 @@
 
     els.btnTheme.addEventListener("click", toggleTheme);
     els.btnDesktopTheme.addEventListener("click", toggleTheme);
+
+    // 12 Zodiac background picker modal
+    const openBgModal = () => {
+      renderZodiacBackground();
+      els.bgModal.classList.remove("hidden");
+    };
+    const closeBgModal = () => els.bgModal.classList.add("hidden");
+
+    els.btnOpenBg.addEventListener("click", openBgModal);
+    els.btnDesktopBg.addEventListener("click", openBgModal);
+    els.btnCloseBgModal.addEventListener("click", closeBgModal);
+    els.bgModal.addEventListener("click", (e) => {
+      if (e.target === els.bgModal) closeBgModal();
+    });
+
+    els.bgOptAuto.addEventListener("click", async () => {
+      await saveBackground("auto", state.background.bg_opacity, null);
+      const z = zodiacForLunarYear(state.currentLunarYear);
+      showToast(`Tự động theo năm Âm lịch (đang là ${z.emoji} ${z.chi} - ${z.animal})`);
+    });
+
+    els.bgOptNone.addEventListener("click", async () => {
+      await saveBackground("none", state.background.bg_opacity, null);
+      showToast("Đã tắt hình nền");
+    });
+
+    els.btnUploadBg.addEventListener("click", () => {
+      els.inputCustomBg.value = "";
+      els.inputCustomBg.click();
+    });
+
+    els.inputCustomBg.addEventListener("change", () => {
+      const file = els.inputCustomBg.files?.[0];
+      if (!file) return;
+      if (file.size > 4 * 1024 * 1024) {
+        showToast("Vui lòng chọn ảnh có dung lượng dưới 4 MB");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const dataUrl = String(reader.result || "");
+          await saveBackground("custom", state.background.bg_opacity, dataUrl);
+          showToast(`Đã áp dụng hình nền riêng: ${file.name}`);
+        } catch (err) {
+          showToast(`Lỗi lưu ảnh nền: ${err}`);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    let bgOpacityTimer = null;
+    els.sliderBgOpacity.addEventListener("input", () => {
+      const val = Math.max(0.12, Math.min(0.85, Number(els.sliderBgOpacity.value) / 100));
+      state.background.bg_opacity = val;
+      document.documentElement.style.setProperty("--bg-image-opacity", String(val));
+      els.bgOpacityVal.textContent = `${Math.round(val * 100)}%`;
+      clearTimeout(bgOpacityTimer);
+      bgOpacityTimer = setTimeout(async () => {
+        await saveBackground(state.background.bg_key, val, null);
+      }, 150);
+    });
 
     // Dual-mode controls
     els.btnToDesktop.addEventListener("click", async () => {
@@ -932,6 +1108,7 @@
 
   async function bootstrap() {
     initMonthSelectors();
+    initZodiacPickerGrid();
     bindEvents();
 
     if (!invoke) {
@@ -972,6 +1149,10 @@
     els.appVersionText.textContent = `Phiên bản hiện tại: v${info.app_version} · Nguồn cập nhật: ${info.github_repo}`;
     applyTheme(info.theme);
     applyDesktopState(info.desktop);
+    if (info.background) {
+      state.background = info.background;
+      renderZodiacBackground();
+    }
     applyHolidaySyncStatus(info.holiday_sync);
 
     await reloadAll();

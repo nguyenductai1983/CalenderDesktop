@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14532d"/>
+      <stop offset="55%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="78%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#84cc16" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#84cc16" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#84cc16" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="18%" cy="82%" r="42%">
+      <stop offset="0%" stop-color="#ecfccb" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ecfccb" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="silk" width="80" height="80" patternUnits="userSpaceOnUse">
+      <circle cx="40" cy="40" r="38" fill="none" stroke="#ecfccb" stroke-opacity="0.045" stroke-width="1"/>
+      <circle cx="0" cy="0" r="38" fill="none" stroke="#ecfccb" stroke-opacity="0.035" stroke-width="1"/>
+      <circle cx="80" cy="80" r="38" fill="none" stroke="#ecfccb" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Base gradient & Vietnamese silk medallion pattern -->
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#silk)"/>
+  <rect width="1600" height="900" fill="url(#glow)"/>
+  <rect width="1600" height="900" fill="url(#glow2)"/>
+
+  <!-- Decorative traditional clouds -->
+  <g fill="none" stroke="#ecfccb" stroke-opacity="0.14" stroke-width="3" stroke-linecap="round">
+    <path d="M-40,180 Q80,120 200,170 T440,155 T680,190"/>
+    <path d="M980,760 Q1120,700 1260,750 T1560,720"/>
+    <path d="M60,790 Q220,730 380,785 T720,765"/>
+  </g>
+
+  <!-- Subtle Dong Son sun rays ring on right -->
+  <g transform="translate(1240, 430)" opacity="0.22">
+    <circle r="290" fill="none" stroke="#84cc16" stroke-width="2" stroke-dasharray="6 10"/>
+    <circle r="245" fill="none" stroke="#ecfccb" stroke-width="1.5"/>
+    <circle r="195" fill="#84cc16" fill-opacity="0.12" stroke="#84cc16" stroke-width="2"/>
+  </g>
+
+  <!-- Stylized Zodiac Emblem -->
+  <g transform="translate(1065, 255)">
+    <path d="M130,115 C105,85 85,110 105,140 M220,115 C245,85 265,110 245,140 M125,140 C125,200 148,242 175,242 C202,242 225,200 225,140 Z" fill="#ecfccb" fill-opacity="0.12" stroke="#84cc16" stroke-opacity="0.65" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Traditional seal & Vietnamese Zodiac calligraphy -->
+  <g transform="translate(1240, 440)" text-anchor="middle">
+    <text y="18" font-family="Georgia, serif" font-size="136" font-weight="700" fill="#ecfccb" fill-opacity="0.16">羊</text>
+    <text y="165" font-family="Segoe UI, sans-serif" font-size="38" font-weight="800" letter-spacing="10" fill="#ecfccb" fill-opacity="0.55">MÙI · DÊ</text>
+  </g>
+
+  <!-- Subtle corner blossom dots -->
+  <g fill="#84cc16" fill-opacity="0.28">
+    <circle cx="120" cy="110" r="6"/>
+    <circle cx="145" cy="92" r="4"/>
+    <circle cx="165" cy="122" r="5"/>
+    <circle cx="1480" cy="130" r="7"/>
+    <circle cx="1510" cy="155" r="4"/>
+    <circle cx="1455" cy="165" r="5"/>
+  </g>
+</svg>

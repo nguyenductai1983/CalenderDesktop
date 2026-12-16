@@ -8,6 +8,7 @@
 </head>
 <body data-theme="light" data-mode="window">
   <div class="app-shell">
+    <div id="zodiac-bg-layer" class="zodiac-bg-layer" aria-hidden="true"></div>
     <!-- Slim Draggable Bar (Desktop Widget Mode Only) -->
     <div id="desktop-bar" class="desktop-bar hidden">
       <div id="desktop-drag-handle" class="desktop-drag-handle" title="Kéo thả để di chuyển vị trí lịch trên màn hình nền">
@@ -27,6 +28,9 @@
         </button>
         <button id="btn-desktop-lock" class="btn btn-xs btn-outline" type="button" title="Khóa / Mở khóa vị trí kéo thả">
           🔓
+        </button>
+        <button id="btn-desktop-bg" class="btn btn-xs btn-outline" type="button" title="Chọn hình nền 12 Con Giáp">
+          🐉
         </button>
         <button id="btn-desktop-theme" class="btn btn-xs btn-outline" type="button" title="Đổi giao diện Sáng / Tối">
           🌙
@@ -73,6 +77,10 @@
 
         <button id="btn-to-desktop" class="btn btn-outline" type="button" title="Ghim lịch xuống màn hình nền Desktop (ẩn Taskbar, hiện icon khay hệ thống)">
           📌 Ghim nền
+        </button>
+
+        <button id="btn-open-bg" class="btn btn-ghost" type="button" title="Chọn hình nền 12 Con Giáp hoặc ảnh riêng">
+          🐉 Hình nền
         </button>
 
         <button id="btn-topbar-check-update" class="btn btn-ghost" type="button" title="Kiểm tra phiên bản mới từ GitHub Releases">
@@ -343,6 +351,39 @@
 
       <section id="archive-list" class="archive-list"></section>
     </main>
+
+    <!-- Modal: 12 Con Giáp Background Picker -->
+    <div id="bg-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bg-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 id="bg-modal-title">🐉 Hình nền 12 Con Giáp Việt Nam</h2>
+            <span class="modal-sub">Chọn con giáp yêu thích, tự động theo năm Âm lịch hoặc ảnh riêng từ máy</span>
+          </div>
+          <button id="btn-close-bg-modal" class="btn btn-icon" type="button" title="Đóng">✕</button>
+        </div>
+
+        <div class="bg-quick-bar">
+          <button id="bg-opt-auto" class="btn btn-outline bg-mode-btn" type="button" data-bg="auto">
+            ✨ Tự động theo năm Âm lịch
+          </button>
+          <button id="bg-opt-none" class="btn btn-outline bg-mode-btn" type="button" data-bg="none">
+            🚫 Không hình nền
+          </button>
+          <button id="btn-upload-bg" class="btn btn-outline" type="button">
+            📷 Chọn ảnh từ máy...
+          </button>
+          <input id="input-custom-bg" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden />
+
+          <label class="bg-opacity-slider-wrap">
+            <span>Độ đậm nền: <strong id="bg-opacity-val">38%</strong></span>
+            <input id="slider-bg-opacity" type="range" min="12" max="85" value="38" />
+          </label>
+        </div>
+
+        <div id="zodiac-grid" class="zodiac-grid"></div>
+      </div>
+    </div>
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   </div>

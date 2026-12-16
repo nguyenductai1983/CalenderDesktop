@@ -55,6 +55,16 @@ struct DayDetailsResponse {
     notes: Vec<Note>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct BackgroundState {
+    /// "none" | "auto" | "01-ty".."12-hoi" | "custom"
+    bg_key: String,
+    /// Độ đậm hình nền (0.12..=0.85)
+    bg_opacity: f64,
+    /// Data URL nếu chọn ảnh tùy chỉnh từ máy tính
+    custom_data_url: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 struct AppInfo {
     today: String,
@@ -63,6 +73,7 @@ struct AppInfo {
     app_version: String,
     github_repo: String,
     desktop: DesktopState,
+    background: BackgroundState,
     holiday_sync: HolidaySyncStatus,
 }
 
@@ -79,6 +90,33 @@ fn lock_store<'a>(
         .store
         .lock()
         .map_err(|_| "Không thể truy cập cơ sở dữ liệu (lock poisoned)".to_string())
+}
+
+fn read_background_state(store: &NoteStore) -> BackgroundState {
+    let bg_key = store
+        .get_setting("bg_key")
+        .ok()
+        .flatten()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "auto".to_string());
+    let bg_opacity = store
+        .get_setting("bg_opacity")
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<f64>().ok())
+        .map(|v| v.clamp(0.12, 0.85))
+        .unwrap_or(0.38);
+    let custom_data_url = store
+        .get_setting("bg_custom_data")
+        .ok()
+        .flatten()
+        .filter(|s| !s.trim().is_empty());
+
+    BackgroundState {
+        bg_key,
+        bg_opacity,
+        custom_data_url,
+    }
 }
 
 fn read_desktop_state(store: &NoteStore) -> DesktopState {
@@ -133,6 +171,18 @@ fn sync_tray_and_frontend(app: &AppHandle, desktop: &DesktopState) {
         }
     }
     let _ = app.emit("desktop-state-changed", desktop);
+}
+
+fn preferred_normal_window_size(window: &WebviewWindow) -> LogicalSize<f64> {
+    if let Ok(Some(monitor)) = window.current_monitor() {
+        let scale = monitor.scale_factor().max(1.0);
+        let screen_w = monitor.size().width as f64 / scale;
+        let screen_h = monitor.size().height as f64 / scale;
+        let target_w = (screen_w - 64.0).clamp(860.0, 1120.0);
+        let target_h = (screen_h - 88.0).clamp(560.0, 680.0);
+        return LogicalSize::new(target_w, target_h);
+    }
+    LogicalSize::new(1080.0, 660.0)
 }
 
 fn save_desktop_geometry(store: &NoteStore, window: &WebviewWindow) {
@@ -215,11 +265,11 @@ fn apply_window_mode(app: &AppHandle, window: &WebviewWindow, target_mode: &str)
             }
             _ => {
                 let default_w = if desktop_state.show_notes_in_desktop {
-                    820.0
+                    780.0
                 } else {
-                    500.0
+                    480.0
                 };
-                let _ = window.set_size(LogicalSize::new(default_w, 520.0));
+                let _ = window.set_size(LogicalSize::new(default_w, 480.0));
             }
         }
 
@@ -245,7 +295,7 @@ fn apply_window_mode(app: &AppHandle, window: &WebviewWindow, target_mode: &str)
         let _ = window.set_decorations(true);
         let _ = window.set_shadow(true);
         let _ = window.set_resizable(true);
-        let _ = window.set_size(LogicalSize::new(1180.0, 760.0));
+        let _ = window.set_size(preferred_normal_window_size(window));
         let _ = window.center();
         let _ = window.unminimize();
         let _ = window.show();
@@ -269,6 +319,7 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
         .map_err(|e| e.to_string())?
         .unwrap_or_else(|| "light".to_string());
     let desktop = read_desktop_state(&store);
+    let background = read_background_state(&store);
     let holiday_sync = store.get_holiday_sync_status().map_err(|e| e.to_string())?;
 
     Ok(AppInfo {
@@ -278,6 +329,7 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
         app_version: updater::CURRENT_APP_VERSION.to_string(),
         github_repo: updater::DEFAULT_GITHUB_REPO.to_string(),
         desktop,
+        background,
         holiday_sync,
     })
 }
@@ -289,6 +341,32 @@ fn set_theme(theme: String, state: State<'_, AppState>) -> Result<(), String> {
     store
         .set_setting("theme", normalized)
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_background_settings(
+    bg_key: String,
+    bg_opacity: f64,
+    custom_data_url: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<BackgroundState, String> {
+    let store = lock_store(&state)?;
+    let clamped = bg_opacity.clamp(0.12, 0.85);
+    store
+        .set_setting("bg_key", bg_key.trim())
+        .map_err(|e| e.to_string())?;
+    store
+        .set_setting("bg_opacity", &format!("{clamped:.2}"))
+        .map_err(|e| e.to_string())?;
+    if let Some(data_url) = custom_data_url {
+        if data_url.len() > 6 * 1024 * 1024 {
+            return Err("Ảnh nền tùy chỉnh quá lớn (tối đa ~4 MB)".to_string());
+        }
+        store
+            .set_setting("bg_custom_data", &data_url)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(read_background_state(&store))
 }
 
 #[tauri::command]
@@ -917,6 +995,9 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 if initial_desktop.mode == "desktop" {
                     let _ = apply_window_mode(app.handle(), &window, "desktop");
+                } else {
+                    let _ = window.set_size(preferred_normal_window_size(&window));
+                    let _ = window.center();
                 }
             }
             // Đồng bộ ngầm ngày lễ từ GitHub nếu đã cấu hình & quá 12h (không làm chậm khởi động)
@@ -963,6 +1044,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             set_theme,
+            set_background_settings,
             set_window_mode,
             set_desktop_opacity,
             set_desktop_locked,
