@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lịch Việt &amp; Ghi chú</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="light">
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">📅</span>
+          <div>
+            <h1 class="brand-title">Lịch Việt &amp; Ghi chú</h1>
+            <span class="brand-sub">Dương lịch · Âm lịch Việt Nam (UTC+7)</span>
+          </div>
+        </div>
+
+        <nav class="view-tabs" aria-label="Chế độ xem">
+          <button id="tab-calendar" class="tab-btn active" type="button">
+            Lịch tháng
+          </button>
+          <button id="tab-archive" class="tab-btn" type="button">
+            Xem lại ghi chú <span id="badge-total-notes" class="badge">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div class="quick-search">
+          <input
+            id="global-search-input"
+            type="search"
+            placeholder="Tìm ghi chú (Ctrl+K)..."
+            autocomplete="off"
+          />
+        </div>
+
+        <button id="btn-export" class="btn btn-ghost" type="button" title="Sao lưu toàn bộ ghi chú ra tệp JSON">
+          ⬇ Sao lưu
+        </button>
+        <button id="btn-import" class="btn btn-ghost" type="button" title="Khôi phục ghi chú từ tệp JSON">
+          ⬆ Khôi phục
+        </button>
+        <input id="import-file-input" type="file" accept=".json,application/json" hidden />
+
+        <button id="btn-theme" class="btn btn-icon" type="button" title="Đổi giao diện Sáng / Tối">
+          🌙
+        </button>
+      </div>
+    </header>
+
+    <!-- Main: Calendar View -->
+    <main id="view-calendar" class="main-calendar">
+      <!-- Left: Month Grid -->
+      <section class="calendar-panel">
+        <div class="calendar-toolbar">
+          <div class="nav-group">
+            <button id="btn-prev-month" class="btn btn-outline" type="button" title="Tháng trước">‹</button>
+            <select id="select-month" class="select-control" aria-label="Chọn tháng"></select>
+            <input id="input-year" class="year-control" type="number" min="1900" max="2100" aria-label="Chọn năm" />
+            <button id="btn-next-month" class="btn btn-outline" type="button" title="Tháng sau">›</button>
+            <button id="btn-today" class="btn btn-primary" type="button" title="Quay về hôm nay (Phím T)">Hôm nay</button>
+          </div>
+
+          <div class="legend">
+            <span class="legend-item"><span class="dot dot-lunar"></span>Mùng 1 / Rằm</span>
+            <span class="legend-item"><span class="dot dot-holiday"></span>Ngày lễ</span>
+            <span class="legend-item"><span class="dot dot-note"></span>Có ghi chú</span>
+          </div>
+        </div>
+
+        <div class="weekdays-row">
+          <div>Thứ 2</div>
+          <div>Thứ 3</div>
+          <div>Thứ 4</div>
+          <div>Thứ 5</div>
+          <div>Thứ 6</div>
+          <div class="weekend">Thứ 7</div>
+          <div class="weekend">Chủ Nhật</div>
+        </div>
+
+        <div id="calendar-grid" class="calendar-grid" role="grid"></div>
+      </section>
+
+      <!-- Right: Selected Day Details & Note Editor -->
+      <aside class="detail-panel">
+        <div id="day-card" class="day-card">
+          <div class="day-card-header">
+            <div>
+              <div id="detail-weekday" class="detail-weekday">--</div>
+              <div id="detail-solar" class="detail-solar">--/--/----</div>
+            </div>
+            <span id="detail-today-pill" class="today-pill hidden">Hôm nay</span>
+          </div>
+
+          <div id="detail-lunar-full" class="detail-lunar-full">Âm lịch: --</div>
+
+          <div class="canchi-row">
+            <span id="canchi-day" class="canchi-chip">Ngày: --</span>
+            <span id="canchi-month" class="canchi-chip">Tháng: --</span>
+            <span id="canchi-year" class="canchi-chip">Năm: --</span>
+          </div>
+
+          <div id="detail-holidays" class="holiday-list"></div>
+        </div>
+
+        <div class="notes-section">
+          <div class="section-header">
+            <h2>Ghi chú trong ngày <span id="day-note-count" class="count-muted">(0)</span></h2>
+            <button id="btn-new-note" class="btn btn-sm btn-primary" type="button">+ Thêm mới</button>
+          </div>
+
+          <div id="day-notes-list" class="day-notes-list"></div>
+
+          <form id="note-form" class="note-form">
+            <div class="form-header">
+              <strong id="form-mode-title">Thêm ghi chú mới</strong>
+              <button id="btn-cancel-edit" class="btn-link hidden" type="button">Hủy sửa</button>
+            </div>
+
+            <input id="note-id" type="hidden" />
+
+            <label class="field">
+              <span>Tiêu đề *</span>
+              <input
+                id="note-title"
+                type="text"
+                placeholder="Ví dụ: Họp giao ban đầu tuần..."
+                maxlength="160"
+                required
+              />
+            </label>
+
+            <label class="field">
+              <span>Nội dung chi tiết</span>
+              <textarea
+                id="note-content"
+                rows="4"
+                placeholder="Nhập nội dung công việc, biên bản, nhắc nhở..."
+              ></textarea>
+            </label>
+
+            <div class="field">
+              <span>Nhãn phân loại</span>
+              <div id="color-picker" class="color-picker">
+                <button type="button" class="color-opt active" data-color="blue" title="Công việc">
+                  <span class="swatch swatch-blue"></span>Công việc
+                </button>
+                <button type="button" class="color-opt" data-color="red" title="Quan trọng">
+                  <span class="swatch swatch-red"></span>Quan trọng
+                </button>
+                <button type="button" class="color-opt" data-color="purple" title="Cuộc họp">
+                  <span class="swatch swatch-purple"></span>Cuộc họp
+                </button>
+                <button type="button" class="color-opt" data-color="green" title="Cá nhân">
+                  <span class="swatch swatch-green"></span>Cá nhân
+                </button>
+                <button type="button" class="color-opt" data-color="amber" title="Sự kiện / Âm lịch">
+                  <span class="swatch swatch-amber"></span>Sự kiện
+                </button>
+              </div>
+            </div>
+
+            <div class="checkbox-row">
+              <label class="checkbox-label">
+                <input id="note-lunar-recurring" type="checkbox" />
+                <span>Lặp lại hằng năm theo ngày Âm lịch</span>
+              </label>
+              <label class="checkbox-label">
+                <input id="note-pinned" type="checkbox" />
+                <span>Ghim lên đầu</span>
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <button id="btn-save-note" class="btn btn-primary btn-full" type="submit">
+                💾 Lưu ghi chú
+              </button>
+            </div>
+          </form>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Main: Archive / Review Notes View -->
+    <main id="view-archive" class="main-archive hidden">
+      <section class="archive-summary">
+        <div class="stat-card">
+          <div class="stat-label">Tổng số ghi chú</div>
+          <div id="stat-total" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Đang ghim</div>
+          <div id="stat-pinned" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Lặp theo Âm lịch</div>
+          <div id="stat-lunar" class="stat-value">0</div>
+        </div>
+        <div class="stat-card stat-card-wide">
+          <div class="stat-label">Tệp cơ sở dữ liệu cục bộ (SQLite)</div>
+          <div id="stat-db-path" class="stat-path">--</div>
+        </div>
+      </section>
+
+      <section class="archive-filters">
+        <input
+          id="archive-query"
+          class="filter-input"
+          type="search"
+          placeholder="Tìm theo tiêu đề hoặc nội dung (hỗ trợ tiếng Việt không dấu)..."
+        />
+        <select id="archive-color" class="select-control">
+          <option value="all">Tất cả nhãn</option>
+          <option value="blue">Công việc</option>
+          <option value="red">Quan trọng</option>
+          <option value="purple">Cuộc họp</option>
+          <option value="green">Cá nhân</option>
+          <option value="amber">Sự kiện</option>
+        </select>
+        <select id="archive-month" class="select-control">
+          <option value="">Tất cả các tháng</option>
+        </select>
+        <input
+          id="archive-year"
+          class="year-control"
+          type="number"
+          min="1900"
+          max="2100"
+          placeholder="Năm"
+        />
+        <label class="checkbox-label">
+          <input id="archive-pinned-only" type="checkbox" />
+          <span>Chỉ hiện đã ghim</span>
+        </label>
+        <button id="btn-reset-filters" class="btn btn-outline" type="button">Đặt lại</button>
+      </section>
+
+      <section id="archive-list" class="archive-list"></section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

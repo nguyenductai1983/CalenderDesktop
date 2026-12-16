@@ -1,0 +1,17 @@
+[package]
+name = "calender-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ứng dụng Lịch Dương - Âm Việt Nam & Quản lý Ghi chú cho Windows Desktop"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+calendar-core.workspace = true
+calendar-storage.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
