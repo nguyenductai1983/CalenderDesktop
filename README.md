@@ -53,10 +53,10 @@ cargo tauri build
 Mỗi khi bạn có phiên bản mới cần phát hành cho nhân viên công ty:
 ```bash
 git add .
-git commit -m "Release v0.2.0"
+git commit -m "Release v0.2.1"
 git push
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 - **GitHub Actions** ([build-windows.yml](.github/workflows/build-windows.yml)) tự động đồng bộ số phiên bản theo tag `v0.2.0`, chạy Unit Test, build bộ cài Windows (`.msi`, NSIS `setup.exe`, bản portable `.exe`) và tạo **GitHub Release** mới nhất.
 - Ứng dụng trên máy nhân viên sẽ tự kiểm tra bản mới và hiển thị thanh thông báo **⬇ Tải & Cài đặt ngay** (giữ nguyên toàn bộ dữ liệu ghi chú trong `%APPDATA%`).

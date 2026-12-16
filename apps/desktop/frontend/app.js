@@ -319,7 +319,9 @@
       btn.className = "day-cell";
       if (!day.is_current_month) btn.classList.add("other-month");
       if (day.is_today) btn.classList.add("today");
-      if (day.is_weekend) btn.classList.add("weekend");
+      if (day.weekday_vi === "Thứ Hai") btn.classList.add("monday");
+      else if (day.weekday_vi === "Thứ Bảy") btn.classList.add("saturday");
+      else if (day.weekday_vi === "Chủ Nhật") btn.classList.add("sunday");
       if (day.solar_date === state.selectedDate) btn.classList.add("selected");
 
       const isSpecialLunar = day.lunar.day === 1 || day.lunar.day === 15;
@@ -384,6 +386,9 @@
     const { day, notes } = res;
 
     els.detailWeekday.textContent = day.weekday_vi;
+    els.detailWeekday.classList.remove("saturday", "sunday");
+    if (day.weekday_vi === "Thứ Bảy") els.detailWeekday.classList.add("saturday");
+    else if (day.weekday_vi === "Chủ Nhật") els.detailWeekday.classList.add("sunday");
     els.detailSolar.textContent = formatDisplayDate(day.solar_date);
     els.detailTodayPill.classList.toggle("hidden", !day.is_today);
     els.detailLunarFull.textContent = `Âm lịch: ${day.lunar_full}`;

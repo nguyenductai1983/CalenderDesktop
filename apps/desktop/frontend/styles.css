@@ -12,6 +12,8 @@
   --danger: #dc2626;
   --danger-soft: #fef2f2;
   --lunar-special: #c2410c;
+  --monday: #2563eb;
+  --saturday: #ea580c;
   --weekend: #b91c1c;
   --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 
@@ -41,6 +43,8 @@ body[data-theme="dark"] {
   --danger: #f87171;
   --danger-soft: rgba(248, 113, 113, 0.16);
   --lunar-special: #fb923c;
+  --monday: #60a5fa;
+  --saturday: #fb923c;
   --weekend: #f87171;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 
@@ -367,6 +371,9 @@ body[data-mode="desktop"] .detail-solar {
   color: var(--text-muted);
 }
 
+.weekdays-row .monday { color: var(--monday); }
+.weekdays-row .saturday { color: var(--saturday); }
+.weekdays-row .sunday,
 .weekdays-row .weekend { color: var(--weekend); }
 
 .calendar-grid {
@@ -400,10 +407,15 @@ body[data-mode="desktop"] .detail-solar {
 .day-cell.today .solar-num { background: var(--primary); color: #ffffff; border-radius: 6px; padding: 1px 6px; }
 .day-cell-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; }
 .solar-num { font-size: 16px; font-weight: 700; line-height: 1.2; }
-.day-cell.weekend .solar-num,
+.day-cell.monday .solar-num { color: var(--monday); }
+.day-cell.saturday .solar-num { color: var(--saturday); }
+.day-cell.sunday .solar-num,
 .day-cell.public-holiday .solar-num { color: var(--weekend); }
 .day-cell.public-holiday { background: var(--danger-soft); }
-.day-cell.today.weekend .solar-num,
+.day-cell.today .solar-num,
+.day-cell.today.monday .solar-num,
+.day-cell.today.saturday .solar-num,
+.day-cell.today.sunday .solar-num,
 .day-cell.today.public-holiday .solar-num { color: #ffffff; }
 .lunar-num { font-size: 11px; color: var(--text-muted); font-weight: 600; white-space: nowrap; }
 .lunar-num.special { color: var(--lunar-special); font-weight: 700; }
@@ -442,6 +454,8 @@ body[data-mode="desktop"] .detail-solar {
 
 .day-card-header { display: flex; justify-content: space-between; align-items: flex-start; }
 .detail-weekday { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--primary); letter-spacing: 0.03em; }
+.detail-weekday.saturday { color: var(--saturday); }
+.detail-weekday.sunday { color: var(--weekend); }
 .detail-solar { font-size: 22px; font-weight: 800; margin-top: 2px; }
 .today-pill { background: var(--primary-soft); color: var(--primary); padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
 .detail-lunar-full { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--lunar-special); }
