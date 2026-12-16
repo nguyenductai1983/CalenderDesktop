@@ -1,5 +1,6 @@
 (() => {
   const invoke = window.__TAURI__?.core?.invoke;
+  const listen = window.__TAURI__?.event?.listen;
 
   const COLOR_LABELS = {
     blue: "Công việc",
@@ -26,10 +27,36 @@
     selectedColor: "blue",
     editingNoteId: null,
     theme: "light",
+    desktop: {
+      mode: "window",
+      opacity: 0.84,
+      locked: false,
+      autostart: false,
+      show_notes_in_desktop: true,
+    },
   };
 
-  // DOM refs
   const els = {
+    windowTopbar: document.getElementById("window-topbar"),
+    desktopBar: document.getElementById("desktop-bar"),
+    desktopDragHandle: document.getElementById("desktop-drag-handle"),
+    desktopLockBadge: document.getElementById("desktop-lock-badge"),
+    desktopOpacitySlider: document.getElementById("desktop-opacity-slider"),
+    btnDesktopNotes: document.getElementById("btn-desktop-notes"),
+    btnDesktopLock: document.getElementById("btn-desktop-lock"),
+    btnDesktopTheme: document.getElementById("btn-desktop-theme"),
+    btnToWindow: document.getElementById("btn-to-window"),
+    btnHideTray: document.getElementById("btn-hide-tray"),
+    btnToDesktop: document.getElementById("btn-to-desktop"),
+    chkAutostart: document.getElementById("chk-autostart"),
+
+    inputHolidayUrl: document.getElementById("input-holiday-url"),
+    chkHolidayAutoSync: document.getElementById("chk-holiday-auto-sync"),
+    btnSaveHolidayUrl: document.getElementById("btn-save-holiday-url"),
+    btnSyncHolidays: document.getElementById("btn-sync-holidays"),
+    btnClearHolidayCache: document.getElementById("btn-clear-holiday-cache"),
+    syncStatusText: document.getElementById("sync-status-text"),
+
     tabCalendar: document.getElementById("tab-calendar"),
     tabArchive: document.getElementById("tab-archive"),
     viewCalendar: document.getElementById("view-calendar"),
@@ -126,7 +153,78 @@
   function applyTheme(theme) {
     state.theme = theme === "dark" ? "dark" : "light";
     document.body.setAttribute("data-theme", state.theme);
-    els.btnTheme.textContent = state.theme === "dark" ? "☀️" : "🌙";
+    const icon = state.theme === "dark" ? "☀️" : "🌙";
+    els.btnTheme.textContent = icon;
+    els.btnDesktopTheme.textContent = icon;
+  }
+
+  function applyHolidaySyncStatus(status) {
+    if (!status) return;
+    if (document.activeElement !== els.inputHolidayUrl) {
+      els.inputHolidayUrl.value = status.url || "";
+    }
+    els.chkHolidayAutoSync.checked = Boolean(status.auto_sync);
+    els.syncStatusText.classList.remove("sync-ok", "sync-err");
+
+    if (status.last_error) {
+      const cachedNote =
+        status.cached_count > 0
+          ? ` (vẫn đang giữ ${status.cached_count} quy tắc từ bản cache trước)`
+          : " (vẫn đang dùng bộ lễ mặc định offline)";
+      els.syncStatusText.textContent = `⚠ Lỗi đồng bộ gần nhất: ${status.last_error}${cachedNote}`;
+      els.syncStatusText.classList.add("sync-err");
+    } else if (status.cached_count > 0) {
+      const src = status.source_name ? ` — ${status.source_name}` : "";
+      const when = status.last_sync_at
+        ? ` · Cập nhật lúc ${new Date(status.last_sync_at).toLocaleString("vi-VN")}`
+        : "";
+      els.syncStatusText.textContent = `✓ Đã đồng bộ ${status.cached_count} ngày lễ bổ sung từ GitHub${src}${when}`;
+      els.syncStatusText.classList.add("sync-ok");
+    } else if (status.url) {
+      els.syncStatusText.textContent =
+        "Đã lưu URL GitHub. Nhấn 'Đồng bộ ngay' để tải dữ liệu ngày lễ bổ sung.";
+    } else {
+      els.syncStatusText.textContent =
+        "Đang dùng bộ ngày lễ chuẩn Việt Nam tích hợp sẵn (offline 100%).";
+    }
+  }
+
+  function applyDesktopState(desktop) {
+    if (!desktop) return;
+    state.desktop = { ...state.desktop, ...desktop };
+    const isDesktop = state.desktop.mode === "desktop";
+
+    document.body.setAttribute("data-mode", isDesktop ? "desktop" : "window");
+    document.body.classList.toggle(
+      "desktop-compact",
+      isDesktop && !state.desktop.show_notes_in_desktop
+    );
+
+    els.windowTopbar.classList.toggle("hidden", isDesktop);
+    els.desktopBar.classList.toggle("hidden", !isDesktop);
+
+    document.documentElement.style.setProperty(
+      "--widget-alpha",
+      String(state.desktop.opacity)
+    );
+    els.desktopOpacitySlider.value = String(Math.round(state.desktop.opacity * 100));
+
+    els.desktopDragHandle.classList.toggle("locked", state.desktop.locked);
+    els.desktopLockBadge.classList.toggle("hidden", !state.desktop.locked);
+    els.btnDesktopLock.textContent = state.desktop.locked ? "🔒" : "🔓";
+    els.btnDesktopLock.title = state.desktop.locked
+      ? "Đang khóa vị trí (nhấn để mở khóa kéo thả)"
+      : "Đang mở khóa (nhấn để cố định vị trí)";
+
+    els.btnDesktopNotes.textContent = state.desktop.show_notes_in_desktop
+      ? "📝 Ẩn ghi chú"
+      : "📝 Hiện ghi chú";
+
+    els.chkAutostart.checked = Boolean(state.desktop.autostart);
+
+    if (isDesktop && state.activeView !== "calendar") {
+      switchView("calendar");
+    }
   }
 
   function switchView(view) {
@@ -204,7 +302,12 @@
       if (day.solar_date === state.selectedDate) btn.classList.add("selected");
 
       const isSpecialLunar = day.lunar.day === 1 || day.lunar.day === 15;
-      const firstHoliday = day.holidays.length > 0 ? day.holidays[0].name : "";
+      const hasPublicHoliday = day.holidays.some((h) => h.kind === "public_holiday");
+      if (hasPublicHoliday) btn.classList.add("public-holiday");
+      const firstHoliday =
+        day.holidays.find((h) => h.kind === "public_holiday")?.name ||
+        day.holidays.find((h) => h.kind === "company")?.name ||
+        (day.holidays.length > 0 ? day.holidays[0].name : "");
 
       const dotsHtml = day.note_colors
         .map(
@@ -243,6 +346,14 @@
         await loadDayDetails(day.solar_date);
       });
 
+      btn.addEventListener("dblclick", async () => {
+        if (state.desktop.mode === "desktop" && !state.desktop.show_notes_in_desktop) {
+          const updated = await invoke("set_desktop_show_notes", { show: true });
+          applyDesktopState(updated);
+        }
+        els.noteTitle.focus();
+      });
+
       els.calendarGrid.appendChild(btn);
     }
   }
@@ -261,7 +372,15 @@
 
     if (day.holidays.length > 0) {
       els.detailHolidays.innerHTML = day.holidays
-        .map((h) => `<span class="holiday-pill">${escapeHtml(h.name)}</span>`)
+        .map((h) => {
+          if (h.kind === "public_holiday") {
+            return `<span class="holiday-pill holiday-public">🇻🇳 Nghỉ lễ: ${escapeHtml(h.name)}</span>`;
+          }
+          if (h.kind === "company") {
+            return `<span class="holiday-pill holiday-company">🏢 Công ty: ${escapeHtml(h.name)}</span>`;
+          }
+          return `<span class="holiday-pill holiday-trad">✨ ${escapeHtml(h.name)}</span>`;
+        })
         .join("");
     } else {
       els.detailHolidays.innerHTML = "";
@@ -410,14 +529,138 @@
     }
   }
 
+  async function toggleTheme() {
+    const next = state.theme === "dark" ? "light" : "dark";
+    applyTheme(next);
+    await invoke("set_theme", { theme: next });
+  }
+
   function bindEvents() {
     els.tabCalendar.addEventListener("click", () => switchView("calendar"));
     els.tabArchive.addEventListener("click", () => switchView("archive"));
 
-    els.btnTheme.addEventListener("click", async () => {
-      const next = state.theme === "dark" ? "light" : "dark";
-      applyTheme(next);
-      await invoke("set_theme", { theme: next });
+    els.btnTheme.addEventListener("click", toggleTheme);
+    els.btnDesktopTheme.addEventListener("click", toggleTheme);
+
+    // Dual-mode controls
+    els.btnToDesktop.addEventListener("click", async () => {
+      const updated = await invoke("set_window_mode", { mode: "desktop" });
+      applyDesktopState(updated);
+      showToast("Đã ghim lịch trên màn hình nền Desktop (điều khiển thêm ở icon góc phải Taskbar)");
+    });
+
+    els.btnToWindow.addEventListener("click", async () => {
+      const updated = await invoke("set_window_mode", { mode: "window" });
+      applyDesktopState(updated);
+    });
+
+    els.btnHideTray.addEventListener("click", async () => {
+      await invoke("hide_to_tray");
+    });
+
+    els.desktopDragHandle.addEventListener("mousedown", async (e) => {
+      if (e.button !== 0 || state.desktop.locked) return;
+      await invoke("start_window_drag");
+    });
+
+    let opacityDebounce = null;
+    els.desktopOpacitySlider.addEventListener("input", () => {
+      const val = Math.max(0.35, Math.min(1.0, Number(els.desktopOpacitySlider.value) / 100));
+      document.documentElement.style.setProperty("--widget-alpha", String(val));
+      clearTimeout(opacityDebounce);
+      opacityDebounce = setTimeout(async () => {
+        const updated = await invoke("set_desktop_opacity", { opacity: val });
+        state.desktop.opacity = updated.opacity;
+      }, 150);
+    });
+
+    els.btnDesktopLock.addEventListener("click", async () => {
+      const next = !state.desktop.locked;
+      const updated = await invoke("set_desktop_locked", { locked: next });
+      applyDesktopState(updated);
+      showToast(next ? "Đã khóa vị trí lịch trên màn hình nền" : "Đã mở khóa — có thể kéo thả di chuyển lịch");
+    });
+
+    els.btnDesktopNotes.addEventListener("click", async () => {
+      const next = !state.desktop.show_notes_in_desktop;
+      const updated = await invoke("set_desktop_show_notes", { show: next });
+      applyDesktopState(updated);
+    });
+
+    els.chkAutostart.addEventListener("change", async () => {
+      try {
+        const updated = await invoke("set_autostart", {
+          enabled: els.chkAutostart.checked,
+        });
+        applyDesktopState(updated);
+        showToast(
+          updated.autostart
+            ? "Đã bật tự khởi động cùng Windows"
+            : "Đã tắt tự khởi động cùng Windows"
+        );
+      } catch (err) {
+        els.chkAutostart.checked = state.desktop.autostart;
+        showToast(`Lỗi thiết lập khởi động: ${err}`);
+      }
+    });
+
+    // Hybrid GitHub Holiday Sync controls
+    els.btnSaveHolidayUrl.addEventListener("click", async () => {
+      try {
+        const status = await invoke("save_holiday_sync_config", {
+          url: els.inputHolidayUrl.value.trim(),
+          autoSync: els.chkHolidayAutoSync.checked,
+        });
+        applyHolidaySyncStatus(status);
+        showToast("Đã lưu cấu hình đồng bộ ngày lễ GitHub");
+      } catch (err) {
+        showToast(`Lỗi lưu cấu hình: ${err}`);
+      }
+    });
+
+    els.chkHolidayAutoSync.addEventListener("change", async () => {
+      try {
+        const status = await invoke("save_holiday_sync_config", {
+          url: els.inputHolidayUrl.value.trim(),
+          autoSync: els.chkHolidayAutoSync.checked,
+        });
+        applyHolidaySyncStatus(status);
+      } catch (err) {
+        showToast(`Lỗi lưu cấu hình: ${err}`);
+      }
+    });
+
+    els.btnSyncHolidays.addEventListener("click", async () => {
+      const urlVal = els.inputHolidayUrl.value.trim();
+      if (!urlVal) {
+        showToast("Vui lòng nhập URL tệp holidays.json trên GitHub trước");
+        els.inputHolidayUrl.focus();
+        return;
+      }
+      els.btnSyncHolidays.disabled = true;
+      els.btnSyncHolidays.textContent = "⏳ Đang đồng bộ...";
+      try {
+        const status = await invoke("sync_holidays_now", { url: urlVal });
+        applyHolidaySyncStatus(status);
+        await reloadAll();
+        showToast(`Đã đồng bộ ${status.cached_count} quy tắc ngày lễ từ GitHub`);
+      } catch (err) {
+        showToast(`Không thể đồng bộ: ${err}`);
+      } finally {
+        els.btnSyncHolidays.disabled = false;
+        els.btnSyncHolidays.textContent = "🔄 Đồng bộ ngay";
+      }
+    });
+
+    els.btnClearHolidayCache.addEventListener("click", async () => {
+      try {
+        const status = await invoke("clear_holiday_cache");
+        applyHolidaySyncStatus(status);
+        await reloadAll();
+        showToast("Đã xóa cache ngày lễ remote — đang dùng bộ lễ mặc định");
+      } catch (err) {
+        showToast(`Lỗi: ${err}`);
+      }
     });
 
     els.btnPrevMonth.addEventListener("click", async () => {
@@ -513,7 +756,6 @@
       }
     });
 
-    // Global quick search -> jump to Archive view
     let searchDebounce = null;
     els.globalSearch.addEventListener("input", () => {
       els.archiveQuery.value = els.globalSearch.value;
@@ -524,7 +766,6 @@
       searchDebounce = setTimeout(loadArchiveNotes, 180);
     });
 
-    // Archive filters
     [els.archiveQuery, els.archiveColor, els.archiveMonth, els.archiveYear, els.archivePinnedOnly].forEach(
       (el) => {
         el.addEventListener("input", () => {
@@ -545,7 +786,6 @@
       loadArchiveNotes();
     });
 
-    // Export Backup JSON
     els.btnExport.addEventListener("click", async () => {
       try {
         const res = await invoke("export_notes_backup");
@@ -566,7 +806,6 @@
       }
     });
 
-    // Import Backup JSON
     els.btnImport.addEventListener("click", () => {
       els.importFileInput.value = "";
       els.importFileInput.click();
@@ -588,10 +827,12 @@
       }
     });
 
-    // Keyboard shortcuts
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        if (state.desktop.mode === "desktop") {
+          els.btnToWindow.click();
+        }
         els.globalSearch.focus();
       } else if (
         e.key.toLowerCase() === "t" &&
@@ -612,6 +853,19 @@
       return;
     }
 
+    if (listen) {
+      await listen("desktop-state-changed", (event) => {
+        applyDesktopState(event.payload);
+      });
+      await listen("holidays-synced", async (event) => {
+        applyHolidaySyncStatus(event.payload);
+        await loadMonthGrid();
+        if (state.selectedDate) {
+          await loadDayDetails(state.selectedDate);
+        }
+      });
+    }
+
     const info = await invoke("get_app_info");
     state.today = info.today;
     state.selectedDate = info.today;
@@ -620,6 +874,8 @@
     state.viewMonth = m;
     els.statDbPath.textContent = info.db_path;
     applyTheme(info.theme);
+    applyDesktopState(info.desktop);
+    applyHolidaySyncStatus(info.holiday_sync);
 
     await reloadAll();
   }

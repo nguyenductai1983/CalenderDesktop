@@ -1,19 +1,51 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use calendar_core::models::build_calendar_day;
+mod platform;
+
+use calendar_core::models::build_calendar_day_with_feed;
 use calendar_core::{
-    CalendarDay, MonthGrid, Note, NoteDraft, NoteFilter, NoteSummary, NoteUpdate,
+    normalize_github_raw_url, CalendarDay, MonthGrid, Note, NoteDraft, NoteFilter, NoteSummary,
+    NoteUpdate,
 };
-use calendar_storage::NoteStore;
+use calendar_storage::{HolidaySyncStatus, NoteStore};
 use chrono::{Local, NaiveDate};
 use serde::Serialize;
 use std::fs;
-use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::State;
+use std::time::Duration;
+use tauri::image::Image;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State,
+    WebviewWindow, WindowEvent, Wry,
+};
+
+struct TrayChecks {
+    desktop_mode: CheckMenuItem<Wry>,
+    locked: CheckMenuItem<Wry>,
+    autostart: CheckMenuItem<Wry>,
+}
 
 struct AppState {
     store: Mutex<NoteStore>,
+    is_quitting: AtomicBool,
+    tray_checks: Mutex<Option<TrayChecks>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct DesktopState {
+    /// "window" (cửa sổ đầy đủ) hoặc "desktop" (ghim trên màn hình nền)
+    mode: String,
+    /// Độ mờ nền khi ở chế độ desktop (0.35..=1.0)
+    opacity: f64,
+    /// Khóa vị trí & kích thước khi ở chế độ desktop
+    locked: bool,
+    /// Tự khởi động cùng Windows
+    autostart: bool,
+    /// Hiện khung ghi chú bên phải khi ở chế độ desktop
+    show_notes_in_desktop: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -27,6 +59,8 @@ struct AppInfo {
     today: String,
     db_path: String,
     theme: String,
+    desktop: DesktopState,
+    holiday_sync: HolidaySyncStatus,
 }
 
 #[derive(Debug, Serialize)]
@@ -35,11 +69,188 @@ struct BackupFileResult {
     json_content: String,
 }
 
-fn lock_store<'a>(state: &'a State<'_, AppState>) -> Result<std::sync::MutexGuard<'a, NoteStore>, String> {
+fn lock_store<'a>(
+    state: &'a State<'_, AppState>,
+) -> Result<std::sync::MutexGuard<'a, NoteStore>, String> {
     state
         .store
         .lock()
         .map_err(|_| "Không thể truy cập cơ sở dữ liệu (lock poisoned)".to_string())
+}
+
+fn read_desktop_state(store: &NoteStore) -> DesktopState {
+    let mode = store
+        .get_setting("window_mode")
+        .ok()
+        .flatten()
+        .filter(|m| m == "desktop" || m == "window")
+        .unwrap_or_else(|| "window".to_string());
+
+    let opacity = store
+        .get_setting("desktop_opacity")
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<f64>().ok())
+        .map(|v| v.clamp(0.35, 1.0))
+        .unwrap_or(0.84);
+
+    let locked = store
+        .get_setting("desktop_locked")
+        .ok()
+        .flatten()
+        .map(|v| v == "true")
+        .unwrap_or(false);
+
+    let show_notes_in_desktop = store
+        .get_setting("desktop_show_notes")
+        .ok()
+        .flatten()
+        .map(|v| v != "false")
+        .unwrap_or(true);
+
+    let autostart = platform::is_autostart_enabled();
+
+    DesktopState {
+        mode,
+        opacity,
+        locked,
+        autostart,
+        show_notes_in_desktop,
+    }
+}
+
+fn sync_tray_and_frontend(app: &AppHandle, desktop: &DesktopState) {
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(guard) = state.tray_checks.lock() {
+            if let Some(checks) = guard.as_ref() {
+                let _ = checks.desktop_mode.set_checked(desktop.mode == "desktop");
+                let _ = checks.locked.set_checked(desktop.locked);
+                let _ = checks.autostart.set_checked(desktop.autostart);
+            }
+        }
+    }
+    let _ = app.emit("desktop-state-changed", desktop);
+}
+
+fn save_desktop_geometry(store: &NoteStore, window: &WebviewWindow) {
+    if let Ok(pos) = window.outer_position() {
+        let _ = store.set_setting("desktop_x", &pos.x.to_string());
+        let _ = store.set_setting("desktop_y", &pos.y.to_string());
+    }
+    if let Ok(size) = window.outer_size() {
+        if size.width >= 380 && size.height >= 320 {
+            let _ = store.set_setting("desktop_w", &size.width.to_string());
+            let _ = store.set_setting("desktop_h", &size.height.to_string());
+        }
+    }
+}
+
+fn apply_window_mode(app: &AppHandle, window: &WebviewWindow, target_mode: &str) -> Result<DesktopState, String> {
+    let state = app.state::<AppState>();
+    let normalized_mode = if target_mode == "desktop" {
+        "desktop"
+    } else {
+        "window"
+    };
+
+    let (desktop_state, saved_geo) = {
+        let store = state
+            .store
+            .lock()
+            .map_err(|_| "Không thể truy cập cơ sở dữ liệu".to_string())?;
+        let current_mode = store
+            .get_setting("window_mode")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "window".to_string());
+
+        if current_mode == "desktop" && normalized_mode == "window" {
+            save_desktop_geometry(&store, window);
+        }
+
+        store
+            .set_setting("window_mode", normalized_mode)
+            .map_err(|e| e.to_string())?;
+
+        let dx = store
+            .get_setting("desktop_x")
+            .ok()
+            .flatten()
+            .and_then(|v| v.parse::<i32>().ok());
+        let dy = store
+            .get_setting("desktop_y")
+            .ok()
+            .flatten()
+            .and_then(|v| v.parse::<i32>().ok());
+        let dw = store
+            .get_setting("desktop_w")
+            .ok()
+            .flatten()
+            .and_then(|v| v.parse::<u32>().ok());
+        let dh = store
+            .get_setting("desktop_h")
+            .ok()
+            .flatten()
+            .and_then(|v| v.parse::<u32>().ok());
+
+        (read_desktop_state(&store), (dx, dy, dw, dh))
+    };
+
+    if normalized_mode == "desktop" {
+        let _ = window.unmaximize();
+        let _ = window.unminimize();
+        let _ = window.set_decorations(false);
+        let _ = window.set_shadow(false);
+        let _ = window.set_skip_taskbar(true);
+        let _ = window.set_always_on_bottom(true);
+        let _ = window.set_resizable(!desktop_state.locked);
+
+        let (dx, dy, dw, dh) = saved_geo;
+        match (dw, dh) {
+            (Some(w), Some(h)) if w >= 400 && h >= 340 => {
+                let _ = window.set_size(PhysicalSize::new(w, h));
+            }
+            _ => {
+                let default_w = if desktop_state.show_notes_in_desktop {
+                    820.0
+                } else {
+                    500.0
+                };
+                let _ = window.set_size(LogicalSize::new(default_w, 520.0));
+            }
+        }
+
+        if let (Some(x), Some(y)) = (dx, dy) {
+            let _ = window.set_position(PhysicalPosition::new(x, y));
+        } else if let Ok(Some(monitor)) = window.current_monitor() {
+            let m_size = monitor.size();
+            let w_size = window
+                .outer_size()
+                .unwrap_or(PhysicalSize::new(820, 520));
+            let margin = 28i32;
+            let x = (m_size.width as i32 - w_size.width as i32 - margin).max(16);
+            let y = margin;
+            let _ = window.set_position(PhysicalPosition::new(x, y));
+        }
+
+        let _ = window.show();
+        platform::apply_desktop_pinning(window, true);
+    } else {
+        platform::apply_desktop_pinning(window, false);
+        let _ = window.set_always_on_bottom(false);
+        let _ = window.set_skip_taskbar(false);
+        let _ = window.set_decorations(true);
+        let _ = window.set_shadow(true);
+        let _ = window.set_resizable(true);
+        let _ = window.set_size(LogicalSize::new(1180.0, 760.0));
+        let _ = window.center();
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+
+    sync_tray_and_frontend(app, &desktop_state);
+    Ok(desktop_state)
 }
 
 #[tauri::command]
@@ -54,11 +265,15 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
         .get_setting("theme")
         .map_err(|e| e.to_string())?
         .unwrap_or_else(|| "light".to_string());
+    let desktop = read_desktop_state(&store);
+    let holiday_sync = store.get_holiday_sync_status().map_err(|e| e.to_string())?;
 
     Ok(AppInfo {
         today,
         db_path,
         theme,
+        desktop,
+        holiday_sync,
     })
 }
 
@@ -69,6 +284,103 @@ fn set_theme(theme: String, state: State<'_, AppState>) -> Result<(), String> {
     store
         .set_setting("theme", normalized)
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_window_mode(
+    mode: String,
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Result<DesktopState, String> {
+    apply_window_mode(&app, &window, &mode)
+}
+
+#[tauri::command]
+fn set_desktop_opacity(
+    opacity: f64,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<DesktopState, String> {
+    let clamped = opacity.clamp(0.35, 1.0);
+    let desktop = {
+        let store = lock_store(&state)?;
+        store
+            .set_setting("desktop_opacity", &format!("{clamped:.2}"))
+            .map_err(|e| e.to_string())?;
+        read_desktop_state(&store)
+    };
+    sync_tray_and_frontend(&app, &desktop);
+    Ok(desktop)
+}
+
+#[tauri::command]
+fn set_desktop_locked(
+    locked: bool,
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<DesktopState, String> {
+    let desktop = {
+        let store = lock_store(&state)?;
+        store
+            .set_setting("desktop_locked", if locked { "true" } else { "false" })
+            .map_err(|e| e.to_string())?;
+        read_desktop_state(&store)
+    };
+    if desktop.mode == "desktop" {
+        let _ = window.set_resizable(!locked);
+    }
+    sync_tray_and_frontend(&app, &desktop);
+    Ok(desktop)
+}
+
+#[tauri::command]
+fn set_desktop_show_notes(
+    show: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<DesktopState, String> {
+    let desktop = {
+        let store = lock_store(&state)?;
+        store
+            .set_setting("desktop_show_notes", if show { "true" } else { "false" })
+            .map_err(|e| e.to_string())?;
+        read_desktop_state(&store)
+    };
+    sync_tray_and_frontend(&app, &desktop);
+    Ok(desktop)
+}
+
+#[tauri::command]
+fn set_autostart(
+    enabled: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<DesktopState, String> {
+    platform::set_autostart_enabled(enabled)?;
+    let desktop = {
+        let store = lock_store(&state)?;
+        read_desktop_state(&store)
+    };
+    sync_tray_and_frontend(&app, &desktop);
+    Ok(desktop)
+}
+
+#[tauri::command]
+fn hide_to_tray(window: WebviewWindow) -> Result<(), String> {
+    window.hide().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn start_window_drag(window: WebviewWindow, state: State<'_, AppState>) -> Result<(), String> {
+    let locked = {
+        let store = lock_store(&state)?;
+        read_desktop_state(&store).locked
+    };
+    if !locked {
+        window.start_dragging().map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -92,7 +404,8 @@ fn get_day_details(
     let notes = store
         .notes_for_date(&solar_date)
         .map_err(|e| e.to_string())?;
-    let mut day = build_calendar_day(date, true, today);
+    let cached_holidays = store.cached_holiday_feed();
+    let mut day = build_calendar_day_with_feed(date, true, today, cached_holidays.as_ref());
     day.note_count = notes.len();
     for n in &notes {
         if !day.note_colors.contains(&n.color_tag) && day.note_colors.len() < 4 {
@@ -146,11 +459,7 @@ fn export_notes_backup(state: State<'_, AppState>) -> Result<BackupFileResult, S
     let mut file_path_str = String::new();
     if let Some(db_path) = store.db_path() {
         if let Some(parent) = db_path.parent() {
-            let backup_dir = if parent.as_os_str().is_empty() {
-                PathBuf::from("backups")
-            } else {
-                parent.join("backups")
-            };
+            let backup_dir = parent.join("backups");
             fs::create_dir_all(&backup_dir).map_err(|e| e.to_string())?;
             let filename = format!(
                 "lich-viet-backup-{}.json",
@@ -180,17 +489,411 @@ fn import_notes_backup(
         .map_err(|e| e.to_string())
 }
 
+fn fetch_holidays_json(raw_url: &str) -> Result<String, String> {
+    let url = normalize_github_raw_url(raw_url);
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("URL phải bắt đầu bằng https:// hoặc http://".to_string());
+    }
+
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .user_agent("LichVietNotes/0.1")
+        .build()
+        .map_err(|e| format!("Không khởi tạo được kết nối mạng: {e}"))?;
+
+    let response = client
+        .get(&url)
+        .send()
+        .map_err(|e| format!("Không tải được từ GitHub (kiểm tra mạng/URL): {e}"))?;
+
+    if !response.status().is_success() {
+        return Err(format!(
+            "Máy chủ GitHub trả về mã lỗi HTTP {}",
+            response.status()
+        ));
+    }
+
+    let body = response
+        .text()
+        .map_err(|e| format!("Lỗi đọc nội dung JSON: {e}"))?;
+    if body.len() > 2 * 1024 * 1024 {
+        return Err("Tệp JSON vượt quá giới hạn an toàn 2 MB".to_string());
+    }
+    Ok(body)
+}
+
+fn run_holiday_sync_blocking(
+    app: &AppHandle,
+    override_url: Option<String>,
+) -> Result<HolidaySyncStatus, String> {
+    let target_url = {
+        let state = app.state::<AppState>();
+        let store = state
+            .store
+            .lock()
+            .map_err(|_| "Không thể truy cập cơ sở dữ liệu".to_string())?;
+        match override_url {
+            Some(u) if !u.trim().is_empty() => {
+                let normalized = normalize_github_raw_url(&u);
+                let auto_sync = store
+                    .get_holiday_sync_status()
+                    .map(|s| s.auto_sync)
+                    .unwrap_or(true);
+                let _ = store.set_holiday_sync_config(&normalized, auto_sync);
+                normalized
+            }
+            _ => store
+                .get_holiday_sync_status()
+                .map_err(|e| e.to_string())?
+                .url,
+        }
+    };
+
+    if target_url.trim().is_empty() {
+        return Err("Chưa cấu hình URL JSON trên GitHub".to_string());
+    }
+
+    match fetch_holidays_json(&target_url) {
+        Ok(json_body) => {
+            let status = {
+                let state = app.state::<AppState>();
+                let store = state
+                    .store
+                    .lock()
+                    .map_err(|_| "Không thể truy cập cơ sở dữ liệu".to_string())?;
+                match store.save_cached_holiday_feed(&json_body) {
+                    Ok(st) => st,
+                    Err(e) => {
+                        let msg = format!("Tệp JSON không hợp lệ: {e}");
+                        let _ = store.record_holiday_sync_error(&msg);
+                        return Err(msg);
+                    }
+                }
+            };
+            let _ = app.emit("holidays-synced", &status);
+            Ok(status)
+        }
+        Err(err_msg) => {
+            if let Some(state) = app.try_state::<AppState>() {
+                if let Ok(store) = state.store.lock() {
+                    if let Ok(st) = store.record_holiday_sync_error(&err_msg) {
+                        let _ = app.emit("holidays-synced", &st);
+                    }
+                }
+            }
+            Err(err_msg)
+        }
+    }
+}
+
+#[tauri::command]
+fn get_holiday_sync_status(state: State<'_, AppState>) -> Result<HolidaySyncStatus, String> {
+    let store = lock_store(&state)?;
+    store.get_holiday_sync_status().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_holiday_sync_config(
+    url: String,
+    auto_sync: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<HolidaySyncStatus, String> {
+    let status = {
+        let store = lock_store(&state)?;
+        store
+            .set_holiday_sync_config(&url, auto_sync)
+            .map_err(|e| e.to_string())?
+    };
+    let _ = app.emit("holidays-synced", &status);
+    Ok(status)
+}
+
+#[tauri::command]
+async fn sync_holidays_now(
+    url: Option<String>,
+    app: AppHandle,
+) -> Result<HolidaySyncStatus, String> {
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn_blocking(move || run_holiday_sync_blocking(&app_clone, url))
+        .await
+        .map_err(|e| format!("Lỗi tác vụ đồng bộ: {e}"))?
+}
+
+#[tauri::command]
+fn clear_holiday_cache(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<HolidaySyncStatus, String> {
+    let status = {
+        let store = lock_store(&state)?;
+        store
+            .clear_cached_holiday_feed()
+            .map_err(|e| e.to_string())?
+    };
+    let _ = app.emit("holidays-synced", &status);
+    Ok(status)
+}
+
+fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
+    let item_open_window = MenuItem::with_id(
+        app,
+        "tray_open_window",
+        "Mở cửa sổ Lịch đầy đủ",
+        true,
+        None::<&str>,
+    )?;
+    let item_desktop_mode = CheckMenuItem::with_id(
+        app,
+        "tray_toggle_desktop",
+        "Ghim trên màn hình nền (Desktop Widget)",
+        true,
+        initial.mode == "desktop",
+        None::<&str>,
+    )?;
+    let item_lock = CheckMenuItem::with_id(
+        app,
+        "tray_toggle_lock",
+        "Khóa vị trí kéo thả trên nền",
+        true,
+        initial.locked,
+        None::<&str>,
+    )?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let item_sync_holidays = MenuItem::with_id(
+        app,
+        "tray_sync_holidays",
+        "Đồng bộ ngày lễ từ GitHub",
+        true,
+        None::<&str>,
+    )?;
+    let item_autostart = CheckMenuItem::with_id(
+        app,
+        "tray_toggle_autostart",
+        "Tự khởi động cùng Windows",
+        true,
+        initial.autostart,
+        None::<&str>,
+    )?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    let item_hide = MenuItem::with_id(
+        app,
+        "tray_hide",
+        "Ẩn xuống khay hệ thống",
+        true,
+        None::<&str>,
+    )?;
+    let item_quit = MenuItem::with_id(
+        app,
+        "tray_quit",
+        "Thoát hoàn toàn",
+        true,
+        None::<&str>,
+    )?;
+
+    let menu = Menu::with_items(
+        app,
+        &[
+            &item_open_window,
+            &item_desktop_mode,
+            &item_lock,
+            &sep1,
+            &item_sync_holidays,
+            &item_autostart,
+            &sep2,
+            &item_hide,
+            &item_quit,
+        ],
+    )?;
+
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(mut guard) = state.tray_checks.lock() {
+            *guard = Some(TrayChecks {
+                desktop_mode: item_desktop_mode,
+                locked: item_lock,
+                autostart: item_autostart,
+            });
+        }
+    }
+
+    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
+
+    TrayIconBuilder::with_id("main-tray")
+        .icon(icon)
+        .tooltip("Lịch Việt & Ghi chú (Click trái để mở / Click phải để tùy chỉnh)")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| {
+            let Some(window) = app.get_webview_window("main") else {
+                return;
+            };
+            match event.id().as_ref() {
+                "tray_open_window" => {
+                    let _ = apply_window_mode(app, &window, "window");
+                }
+                "tray_toggle_desktop" => {
+                    let current = {
+                        let state = app.state::<AppState>();
+                        state
+                            .store
+                            .lock()
+                            .map(|s| read_desktop_state(&s).mode)
+                            .unwrap_or_else(|_| "window".to_string())
+                    };
+                    let next = if current == "desktop" {
+                        "window"
+                    } else {
+                        "desktop"
+                    };
+                    let _ = apply_window_mode(app, &window, next);
+                }
+                "tray_toggle_lock" => {
+                    let desktop = {
+                        let state = app.state::<AppState>();
+                        let Ok(store) = state.store.lock() else {
+                            return;
+                        };
+                        let next_locked = !read_desktop_state(&store).locked;
+                        let _ = store.set_setting(
+                            "desktop_locked",
+                            if next_locked { "true" } else { "false" },
+                        );
+                        read_desktop_state(&store)
+                    };
+                    if desktop.mode == "desktop" {
+                        let _ = window.set_resizable(!desktop.locked);
+                    }
+                    sync_tray_and_frontend(app, &desktop);
+                }
+                "tray_sync_holidays" => {
+                    let app_clone = app.clone();
+                    std::thread::spawn(move || {
+                        let _ = run_holiday_sync_blocking(&app_clone, None);
+                    });
+                }
+                "tray_toggle_autostart" => {
+                    let next = !platform::is_autostart_enabled();
+                    let _ = platform::set_autostart_enabled(next);
+                    let desktop = {
+                        let state = app.state::<AppState>();
+                        let Ok(store) = state.store.lock() else {
+                            return;
+                        };
+                        read_desktop_state(&store)
+                    };
+                    sync_tray_and_frontend(app, &desktop);
+                }
+                "tray_hide" => {
+                    let _ = window.hide();
+                }
+                "tray_quit" => {
+                    let state = app.state::<AppState>();
+                    state.is_quitting.store(true, Ordering::SeqCst);
+                    app.exit(0);
+                }
+                _ => {}
+            }
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let app = tray.app_handle();
+                if let Some(window) = app.get_webview_window("main") {
+                    let visible = window.is_visible().unwrap_or(false);
+                    if !visible {
+                        let _ = window.unminimize();
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    } else {
+                        let mode = {
+                            let state = app.state::<AppState>();
+                            state
+                                .store
+                                .lock()
+                                .map(|s| read_desktop_state(&s).mode)
+                                .unwrap_or_else(|_| "window".to_string())
+                        };
+                        if mode == "desktop" {
+                            // Ở chế độ widget nền: click trái tray sẽ mở nhanh cửa sổ đầy đủ để dễ ghi chú
+                            let _ = apply_window_mode(app, &window, "window");
+                        } else if window.is_focused().unwrap_or(false) {
+                            let _ = window.hide();
+                        } else {
+                            let _ = window.unminimize();
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                    }
+                }
+            }
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
 fn main() {
     let store = NoteStore::open_default()
         .expect("Không thể khởi tạo cơ sở dữ liệu SQLite cục bộ");
+    let initial_desktop = read_desktop_state(&store);
+    let startup_sync_url = store.should_auto_sync_holidays();
 
     tauri::Builder::default()
         .manage(AppState {
             store: Mutex::new(store),
+            is_quitting: AtomicBool::new(false),
+            tray_checks: Mutex::new(None),
+        })
+        .setup(move |app| {
+            setup_tray(app.handle(), &initial_desktop)?;
+            if let Some(window) = app.get_webview_window("main") {
+                if initial_desktop.mode == "desktop" {
+                    let _ = apply_window_mode(app.handle(), &window, "desktop");
+                }
+            }
+            // Đồng bộ ngầm ngày lễ từ GitHub nếu đã cấu hình & quá 12h (không làm chậm khởi động)
+            if startup_sync_url.is_some() {
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let _ = run_holiday_sync_blocking(&app_handle, None);
+                });
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                let state = window.state::<AppState>();
+                if !state.is_quitting.load(Ordering::SeqCst) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                let state = window.state::<AppState>();
+                if let Ok(store) = state.store.lock() {
+                    if read_desktop_state(&store).mode == "desktop" {
+                        if let Some(wv) = window.app_handle().get_webview_window("main") {
+                            save_desktop_geometry(&store, &wv);
+                        }
+                    }
+                };
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             set_theme,
+            set_window_mode,
+            set_desktop_opacity,
+            set_desktop_locked,
+            set_desktop_show_notes,
+            set_autostart,
+            hide_to_tray,
+            start_window_drag,
             get_month_grid,
             get_day_details,
             create_note,
@@ -201,6 +904,10 @@ fn main() {
             get_summary,
             export_notes_backup,
             import_notes_backup,
+            get_holiday_sync_status,
+            save_holiday_sync_config,
+            sync_holidays_now,
+            clear_holiday_cache,
         ])
         .run(tauri::generate_context!())
         .expect("Lỗi khởi chạy ứng dụng Lịch Việt & Ghi chú");

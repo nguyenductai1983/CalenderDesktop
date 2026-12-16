@@ -1,0 +1,161 @@
+use tauri::WebviewWindow;
+
+/// Gắn hoặc gỡ chế độ ghim sát màn hình nền Desktop trên Windows:
+/// - Khi bật: gắn owner vào cửa sổ `Progman` để không bị ẩn khi bấm `Win + D` (Show Desktop),
+///   đồng thời đặt ở tầng dưới cùng (`HWND_BOTTOM`) để không che cửa sổ làm việc khác.
+///   Giữ nguyên cửa sổ dạng top-level nên WebView2 & bộ gõ tiếng Việt (UniKey/EVKey) hoạt động 100%.
+/// - Khi tắt: gỡ owner (`0`) để trở về cửa sổ Windows bình thường.
+#[cfg(windows)]
+pub fn apply_desktop_pinning(window: &WebviewWindow, pinned_to_desktop: bool) {
+    use std::ptr::null;
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowW, SetWindowLongPtrW, SetWindowPos, GWLP_HWNDPARENT, HWND_BOTTOM,
+        HWND_NOTOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+
+    let Ok(hwnd_handle) = window.hwnd() else {
+        return;
+    };
+    let hwnd: HWND = hwnd_handle.0 as HWND;
+
+    unsafe {
+        if pinned_to_desktop {
+            let progman_name: Vec<u16> = "Progman\0".encode_utf16().collect();
+            let progman = FindWindowW(progman_name.as_ptr(), null());
+            if !progman.is_null() {
+                SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, progman as isize);
+            }
+            SetWindowPos(
+                hwnd,
+                HWND_BOTTOM,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        } else {
+            SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
+            SetWindowPos(
+                hwnd,
+                HWND_NOTOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE,
+            );
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn apply_desktop_pinning(_window: &WebviewWindow, _pinned_to_desktop: bool) {}
+
+/// Kiểm tra ứng dụng có đang bật tự khởi động cùng Windows hay không (HKCU\...\Run)
+#[cfg(windows)]
+pub fn is_autostart_enabled() -> bool {
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+    };
+
+    let subkey: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Run\0"
+        .encode_utf16()
+        .collect();
+    let value_name: Vec<u16> = "LichVietNotes\0".encode_utf16().collect();
+
+    unsafe {
+        let mut hkey: HKEY = null_mut();
+        if RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            KEY_READ,
+            &mut hkey,
+        ) != ERROR_SUCCESS
+        {
+            return false;
+        }
+        let mut data_len: u32 = 0;
+        let status = RegQueryValueExW(
+            hkey,
+            value_name.as_ptr(),
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut data_len,
+        );
+        RegCloseKey(hkey);
+        status == ERROR_SUCCESS && data_len > 0
+    }
+}
+
+/// Bật / tắt tự khởi động cùng Windows (không cần quyền Administrator vì ghi vào HKCU)
+#[cfg(windows)]
+pub fn set_autostart_enabled(enabled: bool) -> Result<(), String> {
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+        KEY_SET_VALUE, REG_SZ,
+    };
+
+    let subkey: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Run\0"
+        .encode_utf16()
+        .collect();
+    let value_name: Vec<u16> = "LichVietNotes\0".encode_utf16().collect();
+
+    unsafe {
+        let mut hkey: HKEY = null_mut();
+        let open_status = RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            KEY_SET_VALUE,
+            &mut hkey,
+        );
+        if open_status != ERROR_SUCCESS {
+            return Err(format!("Không mở được Registry Startup (mã lỗi {open_status})"));
+        }
+
+        let res = if enabled {
+            let exe_path = std::env::current_exe()
+                .map_err(|e| format!("Không xác định được đường dẫn ứng dụng: {e}"))?;
+            let command = format!("\"{}\"", exe_path.display());
+            let wide: Vec<u16> = command.encode_utf16().chain(std::iter::once(0)).collect();
+            let byte_len = (wide.len() * std::mem::size_of::<u16>()) as u32;
+            let status = RegSetValueExW(
+                hkey,
+                value_name.as_ptr(),
+                0,
+                REG_SZ,
+                wide.as_ptr() as *const u8,
+                byte_len,
+            );
+            if status == ERROR_SUCCESS {
+                Ok(())
+            } else {
+                Err(format!("Không ghi được khóa khởi động Windows (mã lỗi {status})"))
+            }
+        } else {
+            let _ = RegDeleteValueW(hkey, value_name.as_ptr());
+            Ok(())
+        };
+
+        RegCloseKey(hkey);
+        res
+    }
+}
+
+#[cfg(not(windows))]
+pub fn is_autostart_enabled() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn set_autostart_enabled(_enabled: bool) -> Result<(), String> {
+    Ok(())
+}

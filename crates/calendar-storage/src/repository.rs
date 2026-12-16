@@ -1,6 +1,6 @@
 use crate::db::NoteStore;
 use crate::error::StorageError;
-use calendar_core::models::build_month_grid;
+use calendar_core::models::build_month_grid_with_feed;
 use calendar_core::{
     convert_solar_to_lunar, normalize_vietnamese, MonthGrid, Note, NoteDraft, NoteFilter,
     NoteSummary, NoteUpdate, VIETNAM_TIMEZONE,
@@ -163,8 +163,6 @@ impl NoteStore {
         self.get_note(id)
     }
 
-    /// Lấy toàn bộ ghi chú của một ngày (bao gồm cả ghi chú gắn trực tiếp ngày dương lịch
-    /// và ghi chú lặp lại hằng năm theo ngày âm lịch trùng với ngày đó)
     pub fn notes_for_date(&self, solar_date: &str) -> Result<Vec<Note>, StorageError> {
         let date = parse_solar_date(solar_date)?;
         let lunar = convert_solar_to_lunar(date.day(), date.month(), date.year(), VIETNAM_TIMEZONE);
@@ -192,20 +190,19 @@ impl NoteStore {
         Ok(out)
     }
 
-    /// Tạo lưới lịch tháng kèm số lượng & màu chỉ báo ghi chú trên từng ô ngày
     pub fn month_grid_with_notes(
         &self,
         year: i32,
         month: u32,
         today: NaiveDate,
     ) -> Result<MonthGrid, StorageError> {
-        let mut grid = build_month_grid(year, month, today)
+        let cached_holidays = self.cached_holiday_feed();
+        let mut grid = build_month_grid_with_feed(year, month, today, cached_holidays.as_ref())
             .ok_or_else(|| StorageError::InvalidDate(format!("{year:04}-{month:02}-01")))?;
 
         let start_date = grid.days.first().map(|d| d.solar_date.clone()).unwrap_or_default();
         let end_date = grid.days.last().map(|d| d.solar_date.clone()).unwrap_or_default();
 
-        // 1. Lấy các ghi chú trực tiếp trong phạm vi 42 ngày
         let mut direct_map: HashMap<String, Vec<(i64, String)>> = HashMap::new();
         {
             let mut stmt = self.conn.prepare(
@@ -226,7 +223,6 @@ impl NoteStore {
             }
         }
 
-        // 2. Lấy các ghi chú lặp lại hằng năm theo Âm lịch
         let mut lunar_recurring: Vec<(i64, u32, u32, bool, String)> = Vec::new();
         {
             let mut stmt = self.conn.prepare(
@@ -280,7 +276,6 @@ impl NoteStore {
         Ok(grid)
     }
 
-    /// Tìm kiếm & xem lại tất cả ghi chú (hỗ trợ tiếng Việt không dấu, lọc theo nhãn, tháng/năm, ghim)
     pub fn search_notes(&self, filter: &NoteFilter) -> Result<Vec<Note>, StorageError> {
         let mut clauses: Vec<String> = Vec::new();
         let mut bind_values: Vec<String> = Vec::new();
@@ -401,7 +396,6 @@ mod tests {
         assert_eq!(created.title, "Họp giao ban đầu tuần");
         assert!(created.is_pinned);
 
-        // Tìm kiếm không dấu tiếng Việt
         let found = store
             .search_notes(&NoteFilter {
                 query: Some("hop dau tuan".into()),
@@ -411,7 +405,6 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].id, created.id);
 
-        // Cập nhật ghi chú
         let updated = store
             .update_note(&NoteUpdate {
                 id: created.id,
@@ -426,7 +419,6 @@ mod tests {
         assert_eq!(updated.color_tag, "red");
         assert!(!updated.is_pinned);
 
-        // Xóa ghi chú
         store.delete_note(created.id).unwrap();
         assert!(store.notes_for_date("2026-12-16").unwrap().is_empty());
     }
@@ -434,7 +426,6 @@ mod tests {
     #[test]
     fn test_lunar_recurring_note_across_years() {
         let store = NoteStore::open_in_memory().unwrap();
-        // Tạo ghi chú ngày Mùng 1 Tết 2025 (29/01/2025) lặp theo Âm lịch
         store
             .create_note(&NoteDraft {
                 title: "Chúc Tết đầu năm".into(),
@@ -446,12 +437,10 @@ mod tests {
             })
             .unwrap();
 
-        // Kiểm tra năm 2026: Mùng 1 Tết là 17/02/2026 -> phải tự động hiện ghi chú lặp Âm lịch!
         let notes_2026 = store.notes_for_date("2026-02-17").unwrap();
         assert_eq!(notes_2026.len(), 1);
         assert_eq!(notes_2026[0].title, "Chúc Tết đầu năm");
 
-        // Kiểm tra month_grid_with_notes cho tháng 2/2026
         let today = NaiveDate::from_ymd_opt(2026, 2, 17).unwrap();
         let grid = store.month_grid_with_notes(2026, 2, today).unwrap();
         let tet_day = grid

@@ -6,10 +6,42 @@
   <title>Lịch Việt &amp; Ghi chú</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body data-theme="light">
+<body data-theme="light" data-mode="window">
   <div class="app-shell">
-    <!-- Top Bar -->
-    <header class="topbar">
+    <!-- Slim Draggable Bar (Desktop Widget Mode Only) -->
+    <div id="desktop-bar" class="desktop-bar hidden">
+      <div id="desktop-drag-handle" class="desktop-drag-handle" title="Kéo thả để di chuyển vị trí lịch trên màn hình nền">
+        <span class="drag-grip" aria-hidden="true">⠿</span>
+        <span class="desktop-brand">Lịch Việt &amp; Ghi chú</span>
+        <span id="desktop-lock-badge" class="lock-badge hidden">Đã khóa</span>
+      </div>
+
+      <div class="desktop-bar-controls">
+        <label class="opacity-control" title="Độ rõ / trong suốt của lịch trên màn hình nền">
+          <span>Độ rõ</span>
+          <input id="desktop-opacity-slider" type="range" min="35" max="100" value="84" />
+        </label>
+
+        <button id="btn-desktop-notes" class="btn btn-xs btn-outline" type="button" title="Hiện / Ẩn khung ghi chú bên cạnh">
+          📝 Ghi chú
+        </button>
+        <button id="btn-desktop-lock" class="btn btn-xs btn-outline" type="button" title="Khóa / Mở khóa vị trí kéo thả">
+          🔓
+        </button>
+        <button id="btn-desktop-theme" class="btn btn-xs btn-outline" type="button" title="Đổi giao diện Sáng / Tối">
+          🌙
+        </button>
+        <button id="btn-to-window" class="btn btn-xs btn-primary" type="button" title="Mở chế độ cửa sổ đầy đủ">
+          ⬜ Cửa sổ
+        </button>
+        <button id="btn-hide-tray" class="btn btn-xs btn-ghost" type="button" title="Ẩn xuống khay hệ thống (System Tray)">
+          —
+        </button>
+      </div>
+    </div>
+
+    <!-- Top Bar (Normal Window Mode) -->
+    <header id="window-topbar" class="topbar">
       <div class="topbar-left">
         <div class="brand">
           <span class="brand-icon" aria-hidden="true">📅</span>
@@ -39,6 +71,10 @@
           />
         </div>
 
+        <button id="btn-to-desktop" class="btn btn-outline" type="button" title="Ghim lịch xuống màn hình nền Desktop (ẩn Taskbar, hiện icon khay hệ thống)">
+          📌 Ghim nền
+        </button>
+
         <button id="btn-export" class="btn btn-ghost" type="button" title="Sao lưu toàn bộ ghi chú ra tệp JSON">
           ⬇ Sao lưu
         </button>
@@ -55,7 +91,6 @@
 
     <!-- Main: Calendar View -->
     <main id="view-calendar" class="main-calendar">
-      <!-- Left: Month Grid -->
       <section class="calendar-panel">
         <div class="calendar-toolbar">
           <div class="nav-group">
@@ -86,8 +121,7 @@
         <div id="calendar-grid" class="calendar-grid" role="grid"></div>
       </section>
 
-      <!-- Right: Selected Day Details & Note Editor -->
-      <aside class="detail-panel">
+      <aside id="detail-panel" class="detail-panel">
         <div id="day-card" class="day-card">
           <div class="day-card-header">
             <div>
@@ -202,8 +236,45 @@
           <div id="stat-lunar" class="stat-value">0</div>
         </div>
         <div class="stat-card stat-card-wide">
-          <div class="stat-label">Tệp cơ sở dữ liệu cục bộ (SQLite)</div>
-          <div id="stat-db-path" class="stat-path">--</div>
+          <div class="stat-row-between">
+            <div>
+              <div class="stat-label">Cơ sở dữ liệu cục bộ (SQLite)</div>
+              <div id="stat-db-path" class="stat-path">--</div>
+            </div>
+            <label class="checkbox-label autostart-toggle" title="Tự mở ứng dụng khi đăng nhập Windows">
+              <input id="chk-autostart" type="checkbox" />
+              <span>Tự khởi động cùng Windows</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section id="holiday-sync-card" class="holiday-sync-card">
+        <div class="sync-header">
+          <div>
+            <strong>🌐 Đồng bộ Ngày lễ từ GitHub (Hybrid Offline-First)</strong>
+            <div id="sync-status-text" class="sync-status-text">
+              Đang dùng bộ ngày lễ chuẩn Việt Nam tích hợp sẵn (offline).
+            </div>
+          </div>
+          <label class="checkbox-label">
+            <input id="chk-holiday-auto-sync" type="checkbox" checked />
+            <span>Tự động đồng bộ khi mở app</span>
+          </label>
+        </div>
+
+        <div class="sync-controls">
+          <input
+            id="input-holiday-url"
+            class="filter-input"
+            type="url"
+            placeholder="Dán link GitHub JSON (vd: https://github.com/ten-cty/lich/blob/main/data/holidays.json)"
+          />
+          <button id="btn-save-holiday-url" class="btn btn-outline" type="button">💾 Lưu cấu hình</button>
+          <button id="btn-sync-holidays" class="btn btn-primary" type="button">🔄 Đồng bộ ngay</button>
+          <button id="btn-clear-holiday-cache" class="btn btn-ghost" type="button" title="Xóa dữ liệu đã tải, quay về bộ lễ mặc định">
+            🗑 Xóa cache
+          </button>
         </div>
       </section>
 

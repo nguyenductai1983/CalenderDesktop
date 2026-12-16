@@ -287,69 +287,33 @@ mod tests {
 
     #[test]
     fn test_vietnamese_tet_dates() {
-        // Tết Giáp Thìn: 10/02/2024
         assert_eq!(
             convert_solar_to_lunar(10, 2, 2024, VIETNAM_TIMEZONE),
-            LunarDate {
-                day: 1,
-                month: 1,
-                year: 2024,
-                is_leap: false
-            }
+            LunarDate { day: 1, month: 1, year: 2024, is_leap: false }
         );
-        // Tết Ất Tỵ: 29/01/2025
         assert_eq!(
             convert_solar_to_lunar(29, 1, 2025, VIETNAM_TIMEZONE),
-            LunarDate {
-                day: 1,
-                month: 1,
-                year: 2025,
-                is_leap: false
-            }
+            LunarDate { day: 1, month: 1, year: 2025, is_leap: false }
         );
-        // Tết Bính Ngọ: 17/02/2026
         assert_eq!(
             convert_solar_to_lunar(17, 2, 2026, VIETNAM_TIMEZONE),
-            LunarDate {
-                day: 1,
-                month: 1,
-                year: 2026,
-                is_leap: false
-            }
+            LunarDate { day: 1, month: 1, year: 2026, is_leap: false }
         );
-        // Tết Đinh Mùi: 06/02/2027
         assert_eq!(
             convert_solar_to_lunar(6, 2, 2027, VIETNAM_TIMEZONE),
-            LunarDate {
-                day: 1,
-                month: 1,
-                year: 2027,
-                is_leap: false
-            }
+            LunarDate { day: 1, month: 1, year: 2027, is_leap: false }
         );
     }
 
     #[test]
     fn test_leap_months_vietnam() {
-        // Năm 2023 nhuận tháng 2 Âm lịch: 22/03/2023 = 01/02 nhuận 2023
         assert_eq!(
             convert_solar_to_lunar(22, 3, 2023, VIETNAM_TIMEZONE),
-            LunarDate {
-                day: 1,
-                month: 2,
-                year: 2023,
-                is_leap: true
-            }
+            LunarDate { day: 1, month: 2, year: 2023, is_leap: true }
         );
-        // Năm 2025 nhuận tháng 6 Âm lịch: 25/07/2025 = 01/06 nhuận 2025
         assert_eq!(
             convert_solar_to_lunar(25, 7, 2025, VIETNAM_TIMEZONE),
-            LunarDate {
-                day: 1,
-                month: 6,
-                year: 2025,
-                is_leap: true
-            }
+            LunarDate { day: 1, month: 6, year: 2025, is_leap: true }
         );
     }
 
@@ -358,20 +322,9 @@ mod tests {
         let mut date = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
         let end = NaiveDate::from_ymd_opt(2030, 12, 31).unwrap();
         while date <= end {
-            let lunar = convert_solar_to_lunar(
-                date.day(),
-                date.month(),
-                date.year(),
-                VIETNAM_TIMEZONE,
-            );
-            let back = convert_lunar_to_solar(
-                lunar.day,
-                lunar.month,
-                lunar.year,
-                lunar.is_leap,
-                VIETNAM_TIMEZONE,
-            )
-            .expect("roundtrip date must exist");
+            let lunar = convert_solar_to_lunar(date.day(), date.month(), date.year(), VIETNAM_TIMEZONE);
+            let back = convert_lunar_to_solar(lunar.day, lunar.month, lunar.year, lunar.is_leap, VIETNAM_TIMEZONE)
+                .expect("roundtrip date must exist");
             assert_eq!(back, date, "Mismatch on {date} -> {lunar:?}");
             date = date.succ_opt().unwrap();
         }
@@ -383,7 +336,6 @@ mod tests {
         assert_eq!(can_chi_year(2025), "Ất Tỵ");
         assert_eq!(can_chi_year(2026), "Bính Ngọ");
         assert_eq!(can_chi_month(2024, 1), "Bính Dần");
-        // 10/02/2024 (Mùng 1 Tết Giáp Thìn) là ngày Giáp Thìn
         assert_eq!(can_chi_day(10, 2, 2024), "Giáp Thìn");
     }
 }

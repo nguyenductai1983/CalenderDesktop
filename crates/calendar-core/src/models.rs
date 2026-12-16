@@ -1,4 +1,4 @@
-use crate::holidays::{holidays_for_date, Holiday};
+use crate::holidays::{merge_holidays_for_date, Holiday, RemoteHolidayFeed};
 use crate::lunar::{
     can_chi_day, can_chi_month, can_chi_year, convert_solar_to_lunar, LunarDate, VIETNAM_TIMEZONE,
 };
@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CalendarDay {
-    /// Định dạng YYYY-MM-DD
     pub solar_date: String,
     pub solar_day: u32,
     pub solar_month: u32,
@@ -39,9 +38,7 @@ pub struct Note {
     pub id: i64,
     pub title: String,
     pub content: String,
-    /// Ngày dương lịch YYYY-MM-DD mà ghi chú được tạo
     pub solar_date: String,
-    /// Nếu true: ghi chú hiển thị lặp lại hằng năm theo ngày Âm lịch
     pub is_lunar_recurring: bool,
     pub lunar_day: Option<u32>,
     pub lunar_month: Option<u32>,
@@ -101,14 +98,23 @@ pub fn weekday_vietnamese(weekday: Weekday) -> &'static str {
     }
 }
 
-/// Tạo đối tượng CalendarDay đầy đủ thông tin Dương lịch + Âm lịch + Can Chi + Lễ
 pub fn build_calendar_day(
     date: NaiveDate,
     is_current_month: bool,
     today: NaiveDate,
 ) -> CalendarDay {
+    build_calendar_day_with_feed(date, is_current_month, today, None)
+}
+
+pub fn build_calendar_day_with_feed(
+    date: NaiveDate,
+    is_current_month: bool,
+    today: NaiveDate,
+    remote_holidays: Option<&RemoteHolidayFeed>,
+) -> CalendarDay {
     let lunar = convert_solar_to_lunar(date.day(), date.month(), date.year(), VIETNAM_TIMEZONE);
-    let holidays = holidays_for_date(date.day(), date.month(), lunar);
+    let holidays =
+        merge_holidays_for_date(date.day(), date.month(), date.year(), lunar, remote_holidays);
     let is_weekend = matches!(date.weekday(), Weekday::Sat | Weekday::Sun);
 
     CalendarDay {
@@ -132,8 +138,16 @@ pub fn build_calendar_day(
     }
 }
 
-/// Tạo lưới lịch 42 ô (6 tuần x 7 ngày, bắt đầu từ Thứ Hai)
 pub fn build_month_grid(year: i32, month: u32, today: NaiveDate) -> Option<MonthGrid> {
+    build_month_grid_with_feed(year, month, today, None)
+}
+
+pub fn build_month_grid_with_feed(
+    year: i32,
+    month: u32,
+    today: NaiveDate,
+    remote_holidays: Option<&RemoteHolidayFeed>,
+) -> Option<MonthGrid> {
     let first_day = NaiveDate::from_ymd_opt(year, month, 1)?;
     let offset_from_mon = first_day.weekday().num_days_from_monday() as i64;
     let start_date = first_day - chrono::Duration::days(offset_from_mon);
@@ -142,7 +156,12 @@ pub fn build_month_grid(year: i32, month: u32, today: NaiveDate) -> Option<Month
     for i in 0..42 {
         let d = start_date + chrono::Duration::days(i);
         let in_month = d.year() == year && d.month() == month;
-        days.push(build_calendar_day(d, in_month, today));
+        days.push(build_calendar_day_with_feed(
+            d,
+            in_month,
+            today,
+            remote_holidays,
+        ));
     }
 
     Some(MonthGrid { year, month, days })

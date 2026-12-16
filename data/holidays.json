@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-16",
+  "source_name": "Lịch nghỉ lễ bổ sung & Sự kiện Công ty",
+  "replace_defaults": false,
+  "holidays": [
+    {
+      "name": "Nghỉ liền kề Quốc khánh 2/9",
+      "solar_date": "2026-09-01",
+      "kind": "public_holiday"
+    },
+    {
+      "name": "Ngày thành lập Công ty",
+      "solar_month": 8,
+      "solar_day": 15,
+      "kind": "company"
+    },
+    {
+      "name": "Khai xuân đầu năm (Mùng 6 Tết)",
+      "lunar_month": 1,
+      "lunar_day": 6,
+      "kind": "company"
+    }
+  ]
+}

@@ -13,7 +13,6 @@ pub struct BackupPayload {
 }
 
 impl NoteStore {
-    /// Xuất toàn bộ ghi chú ra chuỗi JSON để sao lưu
     pub fn export_json(&self) -> Result<String, StorageError> {
         let notes = self.search_notes(&NoteFilter::default())?;
         let payload = BackupPayload {
@@ -24,7 +23,6 @@ impl NoteStore {
         Ok(serde_json::to_string_pretty(&payload)?)
     }
 
-    /// Khôi phục ghi chú từ tệp JSON sao lưu (trả về số ghi chú đã nhập)
     pub fn import_json(
         &mut self,
         json_content: &str,
@@ -45,7 +43,6 @@ impl NoteStore {
             }
             let search_norm = normalize_vietnamese(&format!("{} {}", title, note.content));
 
-            // Tránh nhân bản trùng lặp nếu giữ dữ liệu cũ
             if !replace_existing {
                 let exists: i64 = tx.query_row(
                     "SELECT COUNT(*) FROM notes WHERE title = ?1 AND solar_date = ?2 AND content = ?3",
@@ -111,7 +108,6 @@ mod tests {
         let count = store2.import_json(&json, false).unwrap();
         assert_eq!(count, 1);
 
-        // Nhập lần 2 không replace -> tự động bỏ qua bản trùng
         let count_dup = store2.import_json(&json, false).unwrap();
         assert_eq!(count_dup, 0);
 

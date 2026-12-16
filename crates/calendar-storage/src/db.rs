@@ -1,4 +1,5 @@
 use crate::error::StorageError;
+use directories::ProjectDirs;
 use rusqlite::Connection;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,18 +9,15 @@ pub struct NoteStore {
     pub(crate) db_path: Option<PathBuf>,
 }
 
-/// Trả về đường dẫn lưu trữ SQLite ngay tại thư mục chứa tệp thực thi đang chạy
-/// (dự phòng sang thư mục làm việc hiện tại nếu không lấy được đường dẫn tệp thực thi):
-/// - `<thư_mục_chạy>/notes.db`
+/// Trả về đường dẫn chuẩn lưu trữ SQLite:
+/// - Windows: `%APPDATA%\Company\CalenderDesktop\data\notes.db`
+/// - Linux: `~/.local/share/calenderdesktop/notes.db`
 pub fn default_db_path() -> Result<PathBuf, StorageError> {
-    let app_dir = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        .or_else(|| std::env::current_dir().ok())
+    let dirs = ProjectDirs::from("com", "Company", "CalenderDesktop")
         .ok_or(StorageError::DataDirUnavailable)?;
-
-    fs::create_dir_all(&app_dir)?;
-    Ok(app_dir.join("notes.db"))
+    let data_dir = dirs.data_dir();
+    fs::create_dir_all(data_dir)?;
+    Ok(data_dir.join("notes.db"))
 }
 
 impl NoteStore {
@@ -30,9 +28,7 @@ impl NoteStore {
 
     pub fn open(path: &Path) -> Result<Self, StorageError> {
         if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                fs::create_dir_all(parent)?;
-            }
+            fs::create_dir_all(parent)?;
         }
         let conn = Connection::open(path)?;
         let store = Self {
@@ -93,22 +89,5 @@ impl NoteStore {
             ",
         )?;
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_default_db_path_is_in_executable_dir() {
-        let db_path = default_db_path().unwrap();
-        let expected_dir = std::env::current_exe()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .to_path_buf();
-
-        assert_eq!(db_path, expected_dir.join("notes.db"));
     }
 }

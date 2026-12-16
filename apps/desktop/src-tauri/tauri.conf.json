@@ -10,12 +10,14 @@
     "withGlobalTauri": true,
     "windows": [
       {
+        "label": "main",
         "title": "Lịch Việt & Ghi chú",
         "width": 1180,
         "height": 760,
-        "minWidth": 900,
-        "minHeight": 620,
+        "minWidth": 420,
+        "minHeight": 360,
         "resizable": true,
+        "transparent": true,
         "center": true
       }
     ],
