@@ -140,6 +140,14 @@
     canchiDay: document.getElementById("canchi-day"),
     canchiMonth: document.getElementById("canchi-month"),
     canchiYear: document.getElementById("canchi-year"),
+    almanacQualityBadge: document.getElementById("almanac-quality-badge"),
+    almanacTrucChip: document.getElementById("almanac-truc-chip"),
+    btnToggleAlmanac: document.getElementById("btn-toggle-almanac"),
+    almanacDetails: document.getElementById("almanac-details"),
+    almanacHours: document.getElementById("almanac-hours"),
+    almanacDo: document.getElementById("almanac-do"),
+    almanacAvoid: document.getElementById("almanac-avoid"),
+    almanacWarnings: document.getElementById("almanac-warnings"),
     detailHolidays: document.getElementById("detail-holidays"),
 
     dayNoteCount: document.getElementById("day-note-count"),
@@ -472,11 +480,20 @@
         )
         .join("");
 
+      const hdDotHtml = day.almanac?.is_hoang_dao
+        ? `<span class="hd-dot hd-good" title="${escapeHtml(day.almanac.quality_label)}"></span>`
+        : day.almanac?.quality === "bad"
+        ? `<span class="hd-dot hd-bad" title="${escapeHtml(day.almanac.quality_label)}"></span>`
+        : "";
+
       btn.innerHTML = `
         <div>
           <div class="day-cell-top">
             <span class="solar-num">${day.solar_day}</span>
-            <span class="lunar-num ${isSpecialLunar ? "special" : ""}">${escapeHtml(day.lunar_short)}</span>
+            <span class="lunar-wrap">
+              ${hdDotHtml}
+              <span class="lunar-num ${isSpecialLunar ? "special" : ""}">${escapeHtml(day.lunar_short)}</span>
+            </span>
           </div>
           ${firstHoliday ? `<div class="cell-holiday" title="${escapeHtml(firstHoliday)}">${escapeHtml(firstHoliday)}</div>` : ""}
         </div>
@@ -535,6 +552,22 @@
     els.canchiDay.textContent = `Ngày ${day.can_chi_day}`;
     els.canchiMonth.textContent = `Tháng ${day.can_chi_month}`;
     els.canchiYear.textContent = `Năm ${day.can_chi_year}`;
+
+    if (day.almanac) {
+      const alm = day.almanac;
+      els.almanacQualityBadge.className = `almanac-badge ${alm.quality}`;
+      els.almanacQualityBadge.textContent =
+        alm.quality === "good" ? `★ ${alm.quality_label}` : alm.quality_label;
+      els.almanacTrucChip.textContent = alm.truc_name;
+      els.almanacHours.innerHTML = alm.hoang_dao_hours
+        .map((h) => `<span class="hour-pill">${escapeHtml(h)}</span>`)
+        .join("");
+      els.almanacDo.textContent = alm.should_do;
+      els.almanacAvoid.textContent = alm.should_avoid;
+      els.almanacWarnings.innerHTML = (alm.special_warnings || [])
+        .map((w) => `<span class="warning-pill">Lưu ý: ${escapeHtml(w)}</span>`)
+        .join("");
+    }
 
     if (day.holidays.length > 0) {
       els.detailHolidays.innerHTML = day.holidays
@@ -1008,6 +1041,11 @@
       openNoteForm(true);
     });
     els.btnCancelEdit.addEventListener("click", closeNoteForm);
+
+    els.btnToggleAlmanac.addEventListener("click", () => {
+      const isHidden = els.almanacDetails.classList.toggle("hidden");
+      els.btnToggleAlmanac.textContent = isHidden ? "Giờ tốt ▾" : "Thu gọn ▴";
+    });
 
     els.colorPicker.querySelectorAll(".color-opt").forEach((btn) => {
       btn.addEventListener("click", () => setFormColor(btn.dataset.color));

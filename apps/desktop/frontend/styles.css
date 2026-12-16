@@ -632,6 +632,7 @@ body[data-mode="desktop"] .hero-day-num { font-size: 32px; width: 52px; height: 
 .legend { display: flex; align-items: center; gap: 12px; font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
 .legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+.dot-hoangdao { background: #eab308; box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.22); }
 .dot-lunar { background: var(--lunar-special); }
 .dot-holiday { background: var(--danger); }
 .dot-note { background: var(--primary); }
@@ -732,6 +733,30 @@ body[data-mode="desktop"] .hero-day-num { font-size: 32px; width: 52px; height: 
   background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: #ffffff !important;
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+.lunar-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hd-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.hd-dot.hd-good {
+  background: #eab308;
+  box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.22);
+}
+
+.hd-dot.hd-bad {
+  background: #94a3b8;
+  opacity: 0.65;
 }
 
 .lunar-num {
@@ -894,6 +919,136 @@ body[data-mode="desktop"] .hero-day-num { font-size: 32px; width: 52px; height: 
 
 .holiday-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .holiday-list:empty { display: none; }
+
+/* Almanac (Ngày Tốt Xấu / Hoàng Đạo) */
+.almanac-box {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.almanac-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.almanac-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.almanac-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.almanac-badge.good {
+  background: rgba(234, 179, 8, 0.16);
+  color: #a16207;
+  border: 1px solid rgba(234, 179, 8, 0.35);
+}
+
+body[data-theme="dark"] .almanac-badge.good {
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.32);
+}
+
+.almanac-badge.neutral {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.almanac-badge.bad {
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+}
+
+.almanac-toggle {
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.almanac-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+}
+
+.almanac-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.almanac-label {
+  font-weight: 700;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.almanac-label.good { color: #16a34a; }
+.almanac-label.bad { color: var(--danger); }
+
+.almanac-text {
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.almanac-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hour-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.almanac-warnings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.almanac-warnings:empty { display: none; }
+
+.warning-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
 
 .holiday-pill {
   font-size: 11.5px;
@@ -1276,7 +1431,31 @@ body[data-mode="desktop"] .hero-day-num { font-size: 32px; width: 52px; height: 
   .calendar-grid { gap: 4px; }
   .day-cell { padding: 5px 7px; border-radius: 9px; }
   .solar-num { font-size: 15px; }
-  .lunar-num { font-size: 10.5px; }
+  .lunar-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hd-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.hd-dot.hd-good {
+  background: #eab308;
+  box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.22);
+}
+
+.hd-dot.hd-bad {
+  background: #94a3b8;
+  opacity: 0.65;
+}
+
+.lunar-num { font-size: 10.5px; }
   .cell-holiday { font-size: 10px; margin-top: 1px; }
   .detail-panel { gap: 9px; }
   .day-card { padding: 11px 13px; border-radius: 14px; }

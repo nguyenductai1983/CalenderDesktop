@@ -165,7 +165,7 @@
 
           <div class="toolbar-right-group">
             <div class="legend">
-              <span class="legend-item"><span class="dot dot-lunar"></span>Mùng 1 / Rằm</span>
+              <span class="legend-item"><span class="dot dot-hoangdao"></span>Hoàng Đạo</span>
               <span class="legend-item"><span class="dot dot-holiday"></span>Nghỉ lễ</span>
               <span class="legend-item"><span class="dot dot-note"></span>Ghi chú</span>
             </div>
@@ -207,6 +207,33 @@
             <span id="canchi-day" class="canchi-chip">Ngày --</span>
             <span id="canchi-month" class="canchi-chip">Tháng --</span>
             <span id="canchi-year" class="canchi-chip">Năm --</span>
+          </div>
+
+          <div id="almanac-box" class="almanac-box">
+            <div class="almanac-header">
+              <div class="almanac-badges">
+                <span id="almanac-quality-badge" class="almanac-badge">--</span>
+                <span id="almanac-truc-chip" class="canchi-chip">--</span>
+              </div>
+              <button id="btn-toggle-almanac" class="btn-link almanac-toggle" type="button">
+                Giờ tốt ▾
+              </button>
+            </div>
+            <div id="almanac-details" class="almanac-details hidden">
+              <div class="almanac-row">
+                <span class="almanac-label">Giờ Hoàng Đạo:</span>
+                <div id="almanac-hours" class="almanac-hours"></div>
+              </div>
+              <div class="almanac-row">
+                <span class="almanac-label good">Nên làm:</span>
+                <span id="almanac-do" class="almanac-text">--</span>
+              </div>
+              <div class="almanac-row">
+                <span class="almanac-label bad">Hạn chế:</span>
+                <span id="almanac-avoid" class="almanac-text">--</span>
+              </div>
+              <div id="almanac-warnings" class="almanac-warnings"></div>
+            </div>
           </div>
 
           <div id="detail-holidays" class="holiday-list"></div>

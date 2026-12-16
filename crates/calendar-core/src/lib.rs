@@ -1,7 +1,10 @@
+pub mod almanac;
 pub mod holidays;
 pub mod lunar;
 pub mod models;
 pub mod text;
+
+pub use almanac::{almanac_for_date, DayAlmanac, DayQuality};
 
 pub use holidays::{
     holidays_for_date, merge_holidays_for_date, normalize_github_raw_url, Holiday, HolidayKind,

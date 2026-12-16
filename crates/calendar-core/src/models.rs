@@ -1,3 +1,4 @@
+use crate::almanac::{almanac_for_date, DayAlmanac};
 use crate::holidays::{merge_holidays_for_date, Holiday, RemoteHolidayFeed};
 use crate::lunar::{
     can_chi_day, can_chi_month, can_chi_year, convert_solar_to_lunar, LunarDate, VIETNAM_TIMEZONE,
@@ -21,6 +22,7 @@ pub struct CalendarDay {
     pub can_chi_day: String,
     pub can_chi_month: String,
     pub can_chi_year: String,
+    pub almanac: DayAlmanac,
     pub holidays: Vec<Holiday>,
     pub note_count: usize,
     pub note_colors: Vec<String>,
@@ -113,6 +115,7 @@ pub fn build_calendar_day_with_feed(
     remote_holidays: Option<&RemoteHolidayFeed>,
 ) -> CalendarDay {
     let lunar = convert_solar_to_lunar(date.day(), date.month(), date.year(), VIETNAM_TIMEZONE);
+    let almanac = almanac_for_date(date.day(), date.month(), date.year(), lunar);
     let holidays =
         merge_holidays_for_date(date.day(), date.month(), date.year(), lunar, remote_holidays);
     let is_weekend = matches!(date.weekday(), Weekday::Sat | Weekday::Sun);
@@ -131,6 +134,7 @@ pub fn build_calendar_day_with_feed(
         can_chi_day: can_chi_day(date.day(), date.month(), date.year()),
         can_chi_month: can_chi_month(lunar.year, lunar.month),
         can_chi_year: can_chi_year(lunar.year),
+        almanac,
         lunar,
         holidays,
         note_count: 0,
