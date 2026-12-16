@@ -455,6 +455,14 @@ fn hide_to_tray(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn quit_app(app: AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        state.is_quitting.store(true, Ordering::SeqCst);
+    }
+    app.exit(0);
+}
+
+#[tauri::command]
 fn start_window_drag(window: WebviewWindow, state: State<'_, AppState>) -> Result<(), String> {
     let locked = {
         let store = lock_store(&state)?;
@@ -1091,6 +1099,7 @@ fn main() {
             set_desktop_show_notes,
             set_autostart,
             hide_to_tray,
+            quit_app,
             start_window_drag,
             get_month_grid,
             get_day_details,

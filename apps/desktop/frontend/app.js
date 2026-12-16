@@ -115,6 +115,7 @@
     topbarVersion: document.getElementById("topbar-version"),
     btnCheckUpdate: document.getElementById("btn-check-update"),
     btnTopbarCheckUpdate: document.getElementById("btn-topbar-check-update"),
+    btnMenuQuit: document.getElementById("btn-menu-quit"),
 
     tabCalendar: document.getElementById("tab-calendar"),
     tabArchive: document.getElementById("tab-archive"),
@@ -979,6 +980,11 @@
 
     els.btnCheckUpdate.addEventListener("click", runManualUpdateCheck);
     els.btnTopbarCheckUpdate.addEventListener("click", runManualUpdateCheck);
+
+    els.btnMenuQuit.addEventListener("click", async () => {
+      closeMoreMenu();
+      await invoke("quit_app");
+    });
 
     els.btnInstallUpdate.addEventListener("click", async () => {
       const upd = state.pendingUpdate;

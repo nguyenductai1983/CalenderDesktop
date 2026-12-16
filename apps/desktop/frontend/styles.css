@@ -449,6 +449,8 @@ body[data-mode="desktop"] .hero-day-num { font-size: 32px; width: 52px; height: 
 }
 
 .popover-item:hover { background: var(--surface-hover); }
+.popover-item.danger { color: var(--danger); }
+.popover-item.danger:hover { background: var(--danger-soft); }
 .popover-sep { height: 1px; background: var(--border); margin: 4px 6px; }
 
 /* ================= BUTTONS ================= */
