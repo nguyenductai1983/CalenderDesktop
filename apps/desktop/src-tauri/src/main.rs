@@ -704,6 +704,22 @@ async fn sync_holidays_now(
 }
 
 #[tauri::command]
+fn import_holidays_json(
+    json_content: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<HolidaySyncStatus, String> {
+    let status = {
+        let store = lock_store(&state)?;
+        store
+            .save_cached_holiday_feed(&json_content)
+            .map_err(|e| format!("Tệp JSON ngày lễ không hợp lệ: {e}"))?
+    };
+    let _ = app.emit("holidays-synced", &status);
+    Ok(status)
+}
+
+#[tauri::command]
 fn clear_holiday_cache(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -1089,6 +1105,7 @@ fn main() {
             get_holiday_sync_status,
             save_holiday_sync_config,
             sync_holidays_now,
+            import_holidays_json,
             clear_holiday_cache,
             check_app_update,
             download_and_install_update,

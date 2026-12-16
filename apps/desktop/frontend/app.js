@@ -101,6 +101,8 @@
     chkHolidayAutoSync: document.getElementById("chk-holiday-auto-sync"),
     btnSaveHolidayUrl: document.getElementById("btn-save-holiday-url"),
     btnSyncHolidays: document.getElementById("btn-sync-holidays"),
+    btnImportHolidays: document.getElementById("btn-import-holidays"),
+    importHolidaysFile: document.getElementById("import-holidays-file"),
     btnClearHolidayCache: document.getElementById("btn-clear-holiday-cache"),
     syncStatusText: document.getElementById("sync-status-text"),
 
@@ -920,6 +922,25 @@
       } finally {
         els.btnSyncHolidays.disabled = false;
         els.btnSyncHolidays.textContent = "Đồng bộ ngay";
+      }
+    });
+
+    els.btnImportHolidays.addEventListener("click", () => {
+      els.importHolidaysFile.value = "";
+      els.importHolidaysFile.click();
+    });
+
+    els.importHolidaysFile.addEventListener("change", async () => {
+      const file = els.importHolidaysFile.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const status = await invoke("import_holidays_json", { jsonContent: text });
+        applyHolidaySyncStatus(status);
+        await reloadAll();
+        showToast(`Đã cập nhật ${status.cached_count} quy tắc ngày lễ từ tệp ${file.name}`);
+      } catch (err) {
+        showToast(`Lỗi nhập tệp ngày lễ: ${err}`);
       }
     });
 

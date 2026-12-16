@@ -71,7 +71,7 @@
           </button>
           <button id="tab-archive" class="seg-btn" type="button">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-            <span>Ghi chú</span>
+            <span>Ghi chú và đồng bộ</span>
             <span id="badge-total-notes" class="seg-badge">0</span>
           </button>
         </nav>
@@ -363,6 +363,10 @@
           />
           <button id="btn-save-holiday-url" class="btn btn-soft" type="button">Lưu cấu hình</button>
           <button id="btn-sync-holidays" class="btn btn-primary" type="button">Đồng bộ ngay</button>
+          <button id="btn-import-holidays" class="btn btn-soft" type="button" title="Nhập tệp holidays.json từ máy tính (offline)">
+            Nhập từ tệp...
+          </button>
+          <input id="import-holidays-file" type="file" accept=".json,application/json" hidden />
           <button id="btn-clear-holiday-cache" class="btn btn-ghost" type="button" title="Xóa cache remote, quay về bộ lễ mặc định">
             Xóa cache
           </button>
