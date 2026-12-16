@@ -10,6 +10,10 @@ const KEY_CACHED_JSON: &str = "holiday_cached_json";
 const KEY_LAST_SYNC: &str = "holiday_last_sync_at";
 const KEY_LAST_ERROR: &str = "holiday_last_error";
 
+/// URL mặc định trỏ tới tệp `data/holidays.json` trên GitHub repository của dự án
+pub const DEFAULT_HOLIDAY_SYNC_URL: &str =
+    "https://raw.githubusercontent.com/nguyenductai1983/CalenderDesktop/main/data/holidays.json";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HolidaySyncStatus {
     pub url: String,
@@ -32,7 +36,12 @@ impl NoteStore {
     }
 
     pub fn get_holiday_sync_status(&self) -> Result<HolidaySyncStatus, StorageError> {
-        let url = self.get_setting(KEY_URL)?.unwrap_or_default();
+        // Nếu người dùng chưa từng cấu hình (None), dùng URL mặc định trên GitHub;
+        // nếu người dùng chủ động xóa trống (Some("")), tôn trọng để trống.
+        let url = match self.get_setting(KEY_URL)? {
+            Some(saved) => saved,
+            None => DEFAULT_HOLIDAY_SYNC_URL.to_string(),
+        };
         let auto_sync = self
             .get_setting(KEY_AUTO)?
             .map(|v| v != "false")

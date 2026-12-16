@@ -254,7 +254,7 @@ pub fn holidays_for_date(
     if is_lunar_new_years_eve(solar_day, solar_month, solar_year) {
         list.push(Holiday {
             name: format!("Giao thừa ({} Tết)", lunar.day),
-            kind: HolidayKind::Traditional,
+            kind: HolidayKind::PublicHoliday,
             is_lunar: true,
         });
     }
@@ -278,11 +278,6 @@ pub fn holidays_for_date(
             }),
             (1, 4) => list.push(Holiday {
                 name: "Mùng 4 Tết Nguyên Đán".into(),
-                kind: HolidayKind::PublicHoliday,
-                is_lunar: true,
-            }),
-            (1, 5) => list.push(Holiday {
-                name: "Mùng 5 Tết Nguyên Đán".into(),
                 kind: HolidayKind::PublicHoliday,
                 is_lunar: true,
             }),
@@ -371,7 +366,15 @@ mod tests {
 
     #[test]
     fn test_tet_five_days_and_eve() {
-        for (offset, expected_day) in (0..5u32).zip(1..=5u32) {
+        // 5 ngày nghỉ Tết Nguyên Đán chuẩn: Giao thừa (29 hoặc 30 Tết) + Mùng 1..Mùng 4
+        // Năm 2026: 16/02/2026 là Giao thừa (29 Tết), 17..20/02/2026 là Mùng 1..Mùng 4
+        let eve_lunar = convert_solar_to_lunar(16, 2, 2026, VIETNAM_TIMEZONE);
+        let eve_holidays = holidays_for_date(16, 2, 2026, eve_lunar);
+        assert!(eve_holidays
+            .iter()
+            .any(|h| h.kind == HolidayKind::PublicHoliday && h.name == "Giao thừa (29 Tết)"));
+
+        for (offset, expected_day) in (0..4u32).zip(1..=4u32) {
             let solar_day = 17 + offset;
             let lunar = convert_solar_to_lunar(solar_day, 2, 2026, VIETNAM_TIMEZONE);
             let list = holidays_for_date(solar_day, 2, 2026, lunar);
@@ -384,9 +387,12 @@ mod tests {
             );
         }
 
-        let eve_lunar = convert_solar_to_lunar(16, 2, 2026, VIETNAM_TIMEZONE);
-        let eve_holidays = holidays_for_date(16, 2, 2026, eve_lunar);
-        assert!(eve_holidays.iter().any(|h| h.name.contains("Giao thừa")));
+        // Ngày 21/02/2026 là Mùng 5 Tết -> không còn là ngày nghỉ lễ mặc định
+        let day5_lunar = convert_solar_to_lunar(21, 2, 2026, VIETNAM_TIMEZONE);
+        let day5_holidays = holidays_for_date(21, 2, 2026, day5_lunar);
+        assert!(day5_holidays
+            .iter()
+            .all(|h| h.kind != HolidayKind::PublicHoliday));
     }
 
     #[test]

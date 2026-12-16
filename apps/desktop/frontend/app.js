@@ -27,6 +27,7 @@
     selectedColor: "blue",
     editingNoteId: null,
     theme: "light",
+    pendingUpdate: null,
     desktop: {
       mode: "window",
       opacity: 0.84,
@@ -56,6 +57,16 @@
     btnSyncHolidays: document.getElementById("btn-sync-holidays"),
     btnClearHolidayCache: document.getElementById("btn-clear-holiday-cache"),
     syncStatusText: document.getElementById("sync-status-text"),
+
+    updateBanner: document.getElementById("update-banner"),
+    updateBannerDesc: document.getElementById("update-banner-desc"),
+    btnInstallUpdate: document.getElementById("btn-install-update"),
+    btnOpenRelease: document.getElementById("btn-open-release"),
+    btnDismissUpdate: document.getElementById("btn-dismiss-update"),
+    appVersionText: document.getElementById("app-version-text"),
+    topbarVersion: document.getElementById("topbar-version"),
+    btnCheckUpdate: document.getElementById("btn-check-update"),
+    btnTopbarCheckUpdate: document.getElementById("btn-topbar-check-update"),
 
     tabCalendar: document.getElementById("tab-calendar"),
     tabArchive: document.getElementById("tab-archive"),
@@ -156,6 +167,16 @@
     const icon = state.theme === "dark" ? "☀️" : "🌙";
     els.btnTheme.textContent = icon;
     els.btnDesktopTheme.textContent = icon;
+  }
+
+  function showUpdateBanner(info) {
+    if (!info || !info.has_update) return;
+    state.pendingUpdate = info;
+    els.updateBannerDesc.textContent = `Phiên bản mới v${info.latest_version} (đang dùng v${info.current_version})${
+      info.asset_name ? ` · Tệp: ${info.asset_name}` : ""
+    }`;
+    els.btnInstallUpdate.classList.toggle("hidden", !info.download_url);
+    els.updateBanner.classList.remove("hidden");
   }
 
   function applyHolidaySyncStatus(status) {
@@ -663,6 +684,66 @@
       }
     });
 
+    // GitHub Releases Update Checker & 1-click Installer
+    async function runManualUpdateCheck() {
+      els.btnCheckUpdate.disabled = true;
+      els.btnTopbarCheckUpdate.disabled = true;
+      els.btnCheckUpdate.textContent = "⏳ Đang kiểm tra...";
+      els.btnTopbarCheckUpdate.textContent = "⏳ Kiểm tra...";
+      try {
+        const info = await invoke("check_app_update");
+        if (info.has_update) {
+          showUpdateBanner(info);
+          showToast(`Đã tìm thấy phiên bản mới v${info.latest_version}!`);
+        } else {
+          showToast(`Bạn đang dùng phiên bản mới nhất (v${info.current_version}).`);
+        }
+      } catch (err) {
+        showToast(`Không kiểm tra được cập nhật: ${err}`);
+      } finally {
+        els.btnCheckUpdate.disabled = false;
+        els.btnTopbarCheckUpdate.disabled = false;
+        els.btnCheckUpdate.textContent = "🔍 Kiểm tra cập nhật ứng dụng";
+        els.btnTopbarCheckUpdate.textContent = "🔄 Cập nhật";
+      }
+    }
+
+    els.btnCheckUpdate.addEventListener("click", runManualUpdateCheck);
+    els.btnTopbarCheckUpdate.addEventListener("click", runManualUpdateCheck);
+
+    els.btnInstallUpdate.addEventListener("click", async () => {
+      const upd = state.pendingUpdate;
+      if (!upd?.download_url) return;
+      els.btnInstallUpdate.disabled = true;
+      els.btnInstallUpdate.textContent = "⏳ Đang tải bản cập nhật...";
+      try {
+        const savedPath = await invoke("download_and_install_update", {
+          downloadUrl: upd.download_url,
+          assetName: upd.asset_name || `LichVietNotes-v${upd.latest_version}.exe`,
+        });
+        showToast(`Đã tải và mở bộ cài tại: ${savedPath}`);
+      } catch (err) {
+        showToast(`Lỗi tải bản cập nhật: ${err}`);
+      } finally {
+        els.btnInstallUpdate.disabled = false;
+        els.btnInstallUpdate.textContent = "⬇ Tải & Cài đặt ngay";
+      }
+    });
+
+    els.btnOpenRelease.addEventListener("click", async () => {
+      const url = state.pendingUpdate?.release_url;
+      if (!url) return;
+      try {
+        await invoke("open_external_url", { url });
+      } catch (err) {
+        showToast(`Không mở được trình duyệt: ${err}`);
+      }
+    });
+
+    els.btnDismissUpdate.addEventListener("click", () => {
+      els.updateBanner.classList.add("hidden");
+    });
+
     els.btnPrevMonth.addEventListener("click", async () => {
       if (state.viewMonth === 1) {
         state.viewMonth = 12;
@@ -864,6 +945,15 @@
           await loadDayDetails(state.selectedDate);
         }
       });
+      await listen("app-update-available", (event) => {
+        showUpdateBanner(event.payload);
+      });
+      await listen("app-update-checked", (event) => {
+        const info = event.payload;
+        if (info && !info.has_update) {
+          showToast(`Bạn đang dùng phiên bản mới nhất (v${info.current_version}).`);
+        }
+      });
     }
 
     const info = await invoke("get_app_info");
@@ -873,6 +963,8 @@
     state.viewYear = y;
     state.viewMonth = m;
     els.statDbPath.textContent = info.db_path;
+    els.topbarVersion.textContent = `v${info.app_version}`;
+    els.appVersionText.textContent = `Phiên bản hiện tại: v${info.app_version} · Nguồn cập nhật: ${info.github_repo}`;
     applyTheme(info.theme);
     applyDesktopState(info.desktop);
     applyHolidaySyncStatus(info.holiday_sync);

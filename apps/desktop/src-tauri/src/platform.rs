@@ -159,3 +159,28 @@ pub fn is_autostart_enabled() -> bool {
 pub fn set_autostart_enabled(_enabled: bool) -> Result<(), String> {
     Ok(())
 }
+
+/// Mở đường dẫn URL trên trình duyệt mặc định hoặc khởi chạy tệp cài đặt (.exe / .msi) trên hệ thống
+#[cfg(windows)]
+pub fn open_path_or_url(target: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    Command::new("cmd")
+        .args(["/C", "start", "", target])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("Không thể mở tệp/liên kết trên Windows: {e}"))?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn open_path_or_url(target: &str) -> Result<(), String> {
+    use std::process::Command;
+    Command::new("xdg-open")
+        .arg(target)
+        .spawn()
+        .map_err(|e| format!("Không thể mở tệp/liên kết: {e}"))?;
+    Ok(())
+}

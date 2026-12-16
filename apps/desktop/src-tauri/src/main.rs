@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod platform;
+mod updater;
 
 use calendar_core::models::build_calendar_day_with_feed;
 use calendar_core::{
@@ -59,6 +60,8 @@ struct AppInfo {
     today: String,
     db_path: String,
     theme: String,
+    app_version: String,
+    github_repo: String,
     desktop: DesktopState,
     holiday_sync: HolidaySyncStatus,
 }
@@ -272,6 +275,8 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
         today,
         db_path,
         theme,
+        app_version: updater::CURRENT_APP_VERSION.to_string(),
+        github_repo: updater::DEFAULT_GITHUB_REPO.to_string(),
         desktop,
         holiday_sync,
     })
@@ -635,6 +640,44 @@ fn clear_holiday_cache(
     Ok(status)
 }
 
+#[tauri::command]
+async fn check_app_update(app: AppHandle) -> Result<updater::UpdateInfo, String> {
+    let info = tauri::async_runtime::spawn_blocking(|| {
+        updater::check_github_release(updater::DEFAULT_GITHUB_REPO)
+    })
+    .await
+    .map_err(|e| format!("Lỗi tác vụ kiểm tra cập nhật: {e}"))??;
+
+    if info.has_update {
+        let _ = app.emit("app-update-available", &info);
+    }
+    Ok(info)
+}
+
+#[tauri::command]
+async fn download_and_install_update(
+    download_url: String,
+    asset_name: String,
+) -> Result<String, String> {
+    let saved_path = tauri::async_runtime::spawn_blocking(move || {
+        updater::download_release_asset(&download_url, &asset_name)
+    })
+    .await
+    .map_err(|e| format!("Lỗi tác vụ tải bản cập nhật: {e}"))??;
+
+    let path_str = saved_path.display().to_string();
+    platform::open_path_or_url(&path_str)?;
+    Ok(path_str)
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("URL không hợp lệ".to_string());
+    }
+    platform::open_path_or_url(&url)
+}
+
 fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
     let item_open_window = MenuItem::with_id(
         app,
@@ -664,6 +707,13 @@ fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
         app,
         "tray_sync_holidays",
         "Đồng bộ ngày lễ từ GitHub",
+        true,
+        None::<&str>,
+    )?;
+    let item_check_update = MenuItem::with_id(
+        app,
+        "tray_check_update",
+        "Kiểm tra cập nhật phiên bản mới",
         true,
         None::<&str>,
     )?;
@@ -699,6 +749,7 @@ fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
             &item_lock,
             &sep1,
             &item_sync_holidays,
+            &item_check_update,
             &item_autostart,
             &sep2,
             &item_hide,
@@ -769,6 +820,19 @@ fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
                     let app_clone = app.clone();
                     std::thread::spawn(move || {
                         let _ = run_holiday_sync_blocking(&app_clone, None);
+                    });
+                }
+                "tray_check_update" => {
+                    let app_clone = app.clone();
+                    std::thread::spawn(move || {
+                        if let Ok(info) =
+                            updater::check_github_release(updater::DEFAULT_GITHUB_REPO)
+                        {
+                            let _ = app_clone.emit("app-update-checked", &info);
+                            if info.has_update {
+                                let _ = app_clone.emit("app-update-available", &info);
+                            }
+                        }
                     });
                 }
                 "tray_toggle_autostart" => {
@@ -862,6 +926,18 @@ fn main() {
                     let _ = run_holiday_sync_blocking(&app_handle, None);
                 });
             }
+            // Kiểm tra ngầm phiên bản mới trên GitHub Releases (sau 2 giây, không làm chậm khởi động)
+            {
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(2));
+                    if let Ok(info) = updater::check_github_release(updater::DEFAULT_GITHUB_REPO) {
+                        if info.has_update {
+                            let _ = app_handle.emit("app-update-available", &info);
+                        }
+                    }
+                });
+            }
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -908,6 +984,9 @@ fn main() {
             save_holiday_sync_config,
             sync_holidays_now,
             clear_holiday_cache,
+            check_app_update,
+            download_and_install_update,
+            open_external_url,
         ])
         .run(tauri::generate_context!())
         .expect("Lỗi khởi chạy ứng dụng Lịch Việt & Ghi chú");

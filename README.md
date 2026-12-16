@@ -4,7 +4,7 @@
 
 ## Tính năng nổi bật
 
-- **Dương lịch & Âm lịch Việt Nam chuẩn (UTC+7)**: Thuật toán thiên văn Hồ Ngọc Đức viết thuần Rust, Can Chi ngày/tháng/năm, đánh dấu Mùng 1, ngày Rằm, tháng nhuận, Đêm Giao thừa, đủ 5 ngày Tết Nguyên Đán và Ngày Văn hóa Việt Nam (24/11).
+- **Dương lịch & Âm lịch Việt Nam chuẩn (UTC+7)**: Thuật toán thiên văn Hồ Ngọc Đức viết thuần Rust, Can Chi ngày/tháng/năm, đánh dấu Mùng 1, ngày Rằm, tháng nhuận, đủ 5 ngày Tết Nguyên Đán (Giao thừa 29/30 Tết đến Mùng 4) và Ngày Văn hóa Việt Nam (24/11).
 - **Đồng bộ Ngày lễ từ GitHub (Hybrid Offline-First)**: Mặc định chạy offline 100% với bộ ngày lễ chuẩn Việt Nam; hỗ trợ cấu hình 1 URL tệp JSON trên GitHub (xem mẫu tại [data/holidays.json](data/holidays.json)) để tự động đồng bộ lịch nghỉ bù, hoán đổi ngày làm việc và sự kiện riêng của công ty — tự lưu cache trong SQLite để không lỗi khi mất mạng.
 - **Quản lý ghi chú & xem lại**: Thêm/sửa/xóa/ghim nhiều ghi chú trên một ngày, hỗ trợ **lặp lại hằng năm theo ngày Âm lịch**, tìm kiếm tiếng Việt có dấu & không dấu, sao lưu/khôi phục JSON.
 - **Chế độ kép linh hoạt**:
@@ -47,3 +47,16 @@ cargo install tauri-cli --version "^2" --locked
 cd apps\desktop\src-tauri
 cargo tauri build
 ```
+
+## Phát hành bản cập nhật tự động qua GitHub Releases
+
+Mỗi khi bạn có phiên bản mới cần phát hành cho nhân viên công ty:
+```bash
+git add .
+git commit -m "Release v0.2.0"
+git push
+git tag v0.2.0
+git push origin v0.2.0
+```
+- **GitHub Actions** ([build-windows.yml](.github/workflows/build-windows.yml)) tự động đồng bộ số phiên bản theo tag `v0.2.0`, chạy Unit Test, build bộ cài Windows (`.msi`, NSIS `setup.exe`, bản portable `.exe`) và tạo **GitHub Release** mới nhất.
+- Ứng dụng trên máy nhân viên sẽ tự kiểm tra bản mới và hiển thị thanh thông báo **⬇ Tải & Cài đặt ngay** (giữ nguyên toàn bộ dữ liệu ghi chú trong `%APPDATA%`).

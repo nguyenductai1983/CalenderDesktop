@@ -46,7 +46,7 @@
         <div class="brand">
           <span class="brand-icon" aria-hidden="true">📅</span>
           <div>
-            <h1 class="brand-title">Lịch Việt &amp; Ghi chú</h1>
+            <h1 class="brand-title">Lịch Việt &amp; Ghi chú <span id="topbar-version" class="badge">v0.1.0</span></h1>
             <span class="brand-sub">Dương lịch · Âm lịch Việt Nam (UTC+7)</span>
           </div>
         </div>
@@ -75,6 +75,10 @@
           📌 Ghim nền
         </button>
 
+        <button id="btn-topbar-check-update" class="btn btn-ghost" type="button" title="Kiểm tra phiên bản mới từ GitHub Releases">
+          🔄 Cập nhật
+        </button>
+
         <button id="btn-export" class="btn btn-ghost" type="button" title="Sao lưu toàn bộ ghi chú ra tệp JSON">
           ⬇ Sao lưu
         </button>
@@ -88,6 +92,25 @@
         </button>
       </div>
     </header>
+
+    <!-- In-App Update Notification Banner (shown only when a newer GitHub Release exists) -->
+    <div id="update-banner" class="update-banner hidden" role="alert">
+      <div class="update-banner-text">
+        <strong>🎉 Có bản cập nhật mới!</strong>
+        <span id="update-banner-desc">Phiên bản mới đã sẵn sàng trên GitHub Releases.</span>
+      </div>
+      <div class="update-banner-actions">
+        <button id="btn-install-update" class="btn btn-xs btn-primary" type="button">
+          ⬇ Tải &amp; Cài đặt ngay
+        </button>
+        <button id="btn-open-release" class="btn btn-xs btn-outline" type="button">
+          Xem chi tiết
+        </button>
+        <button id="btn-dismiss-update" class="btn btn-xs btn-ghost" type="button" title="Ẩn thông báo">
+          ✕
+        </button>
+      </div>
+    </div>
 
     <!-- Main: Calendar View -->
     <main id="view-calendar" class="main-calendar">
@@ -274,6 +297,13 @@
           <button id="btn-sync-holidays" class="btn btn-primary" type="button">🔄 Đồng bộ ngay</button>
           <button id="btn-clear-holiday-cache" class="btn btn-ghost" type="button" title="Xóa dữ liệu đã tải, quay về bộ lễ mặc định">
             🗑 Xóa cache
+          </button>
+        </div>
+
+        <div class="app-version-row">
+          <span id="app-version-text" class="sync-status-text">Phiên bản hiện tại: v0.1.0</span>
+          <button id="btn-check-update" class="btn btn-sm btn-outline" type="button">
+            🔍 Kiểm tra cập nhật ứng dụng
           </button>
         </div>
       </section>
