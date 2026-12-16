@@ -104,8 +104,8 @@ fn read_background_state(store: &NoteStore) -> BackgroundState {
         .ok()
         .flatten()
         .and_then(|v| v.parse::<f64>().ok())
-        .map(|v| v.clamp(0.12, 0.85))
-        .unwrap_or(0.38);
+        .map(|v| v.clamp(0.15, 1.0))
+        .unwrap_or(0.55);
     let custom_data_url = store
         .get_setting("bg_custom_data")
         .ok()
@@ -351,7 +351,7 @@ fn set_background_settings(
     state: State<'_, AppState>,
 ) -> Result<BackgroundState, String> {
     let store = lock_store(&state)?;
-    let clamped = bg_opacity.clamp(0.12, 0.85);
+    let clamped = bg_opacity.clamp(0.15, 1.0);
     store
         .set_setting("bg_key", bg_key.trim())
         .map_err(|e| e.to_string())?;
@@ -979,18 +979,42 @@ fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
 }
 
 fn main() {
-    let store = NoteStore::open_default()
-        .expect("Không thể khởi tạo cơ sở dữ liệu SQLite cục bộ");
-    let initial_desktop = read_desktop_state(&store);
-    let startup_sync_url = store.should_auto_sync_holidays();
-
     tauri::Builder::default()
-        .manage(AppState {
-            store: Mutex::new(store),
-            is_quitting: AtomicBool::new(false),
-            tray_checks: Mutex::new(None),
-        })
-        .setup(move |app| {
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // Khi người dùng mở thêm lần thứ 2: không tạo bản sao, mà hiện & đưa cửa sổ đang chạy lên trước
+            if let Some(window) = app.get_webview_window("main") {
+                let is_visible = window.is_visible().unwrap_or(false);
+                if !is_visible {
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                } else {
+                    let mode = app
+                        .try_state::<AppState>()
+                        .and_then(|s| s.store.lock().ok().map(|st| read_desktop_state(&st).mode))
+                        .unwrap_or_else(|| "window".to_string());
+                    if mode == "desktop" {
+                        let _ = apply_window_mode(app, &window, "window");
+                    } else {
+                        let _ = window.unminimize();
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                }
+            }
+        }))
+        .setup(|app| {
+            let store = NoteStore::open_default()
+                .expect("Không thể khởi tạo cơ sở dữ liệu SQLite cục bộ");
+            let initial_desktop = read_desktop_state(&store);
+            let startup_sync_url = store.should_auto_sync_holidays();
+
+            app.manage(AppState {
+                store: Mutex::new(store),
+                is_quitting: AtomicBool::new(false),
+                tray_checks: Mutex::new(None),
+            });
+
             setup_tray(app.handle(), &initial_desktop)?;
             if let Some(window) = app.get_webview_window("main") {
                 if initial_desktop.mode == "desktop" {

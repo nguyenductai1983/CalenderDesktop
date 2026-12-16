@@ -47,7 +47,7 @@
     currentLunarYear: new Date().getFullYear(),
     background: {
       bg_key: "auto",
-      bg_opacity: 0.38,
+      bg_opacity: 0.55,
       custom_data_url: null,
     },
     desktop: {
@@ -202,7 +202,7 @@
 
   function renderZodiacBackground() {
     const bg = state.background;
-    const opacity = Math.max(0.12, Math.min(0.85, Number(bg.bg_opacity) || 0.38));
+    const opacity = Math.max(0.15, Math.min(1.0, Number(bg.bg_opacity) || 0.55));
     document.documentElement.style.setProperty("--bg-image-opacity", String(opacity));
     els.sliderBgOpacity.value = String(Math.round(opacity * 100));
     els.bgOpacityVal.textContent = `${Math.round(opacity * 100)}%`;
@@ -734,7 +734,7 @@
 
     let bgOpacityTimer = null;
     els.sliderBgOpacity.addEventListener("input", () => {
-      const val = Math.max(0.12, Math.min(0.85, Number(els.sliderBgOpacity.value) / 100));
+      const val = Math.max(0.15, Math.min(1.0, Number(els.sliderBgOpacity.value) / 100));
       state.background.bg_opacity = val;
       document.documentElement.style.setProperty("--bg-image-opacity", String(val));
       els.bgOpacityVal.textContent = `${Math.round(val * 100)}%`;

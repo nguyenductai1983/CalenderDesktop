@@ -5,13 +5,13 @@
       <stop offset="55%" stop-color="#4338ca"/>
       <stop offset="100%" stop-color="#1e1b4b"/>
     </linearGradient>
-    <radialGradient id="glow" cx="78%" cy="32%" r="48%">
-      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.34"/>
-      <stop offset="65%" stop-color="#a78bfa" stop-opacity="0.06"/>
+    <radialGradient id="glow" cx="34%" cy="54%" r="46%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.38"/>
+      <stop offset="65%" stop-color="#a78bfa" stop-opacity="0.08"/>
       <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glow2" cx="18%" cy="82%" r="42%">
-      <stop offset="0%" stop-color="#ede9fe" stop-opacity="0.18"/>
+    <radialGradient id="glow2" cx="82%" cy="22%" r="40%">
+      <stop offset="0%" stop-color="#ede9fe" stop-opacity="0.16"/>
       <stop offset="100%" stop-color="#ede9fe" stop-opacity="0"/>
     </radialGradient>
     <pattern id="silk" width="80" height="80" patternUnits="userSpaceOnUse">
@@ -21,44 +21,42 @@
     </pattern>
   </defs>
 
-  <!-- Base gradient & Vietnamese silk medallion pattern -->
   <rect width="1600" height="900" fill="url(#bg)"/>
   <rect width="1600" height="900" fill="url(#silk)"/>
   <rect width="1600" height="900" fill="url(#glow)"/>
   <rect width="1600" height="900" fill="url(#glow2)"/>
 
   <!-- Decorative traditional clouds -->
-  <g fill="none" stroke="#ede9fe" stroke-opacity="0.14" stroke-width="3" stroke-linecap="round">
-    <path d="M-40,180 Q80,120 200,170 T440,155 T680,190"/>
+  <g fill="none" stroke="#ede9fe" stroke-opacity="0.15" stroke-width="3" stroke-linecap="round">
+    <path d="M-40,180 Q90,120 220,170 T480,155 T760,190"/>
+    <path d="M40,810 Q200,750 380,805 T780,775"/>
     <path d="M980,760 Q1120,700 1260,750 T1560,720"/>
-    <path d="M60,790 Q220,730 380,785 T720,765"/>
   </g>
 
-  <!-- Subtle Dong Son sun rays ring on right -->
-  <g transform="translate(1240, 430)" opacity="0.22">
-    <circle r="290" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="6 10"/>
-    <circle r="245" fill="none" stroke="#ede9fe" stroke-width="1.5"/>
-    <circle r="195" fill="#a78bfa" fill-opacity="0.12" stroke="#a78bfa" stroke-width="2"/>
+  <!-- Dong Son sun rays ring centered behind the calendar grid (left side) -->
+  <g transform="translate(536, 485)" opacity="0.30">
+    <circle r="310" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-dasharray="6 10"/>
+    <circle r="260" fill="none" stroke="#ede9fe" stroke-width="1.8"/>
+    <circle r="205" fill="#a78bfa" fill-opacity="0.15" stroke="#a78bfa" stroke-width="2.5"/>
   </g>
 
-  <!-- Stylized Zodiac Emblem -->
-  <g transform="translate(1065, 255)">
-    <path d="M110,230 C110,185 225,195 225,155 C225,120 130,130 135,98 C138,80 175,78 195,95" fill="#ede9fe" fill-opacity="0.12" stroke="#a78bfa" stroke-opacity="0.65" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stylized Zodiac Emblem centered at (536, 485) scaled slightly larger -->
+  <g transform="translate(536, 470) scale(1.25) translate(-175, -175)">
+    <path d="M110,230 C110,185 225,195 225,155 C225,120 130,130 135,98 C138,80 175,78 195,95" fill="#ede9fe" fill-opacity="0.20" stroke="#a78bfa" stroke-opacity="0.85" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
-  <!-- Traditional seal & Vietnamese Zodiac calligraphy -->
-  <g transform="translate(1240, 440)" text-anchor="middle">
-    <text y="18" font-family="Georgia, serif" font-size="136" font-weight="700" fill="#ede9fe" fill-opacity="0.16">蛇</text>
-    <text y="165" font-family="Segoe UI, sans-serif" font-size="38" font-weight="800" letter-spacing="10" fill="#ede9fe" fill-opacity="0.55">TỴ · RẮN</text>
+  <!-- Traditional seal & Vietnamese Zodiac calligraphy centered behind calendar -->
+  <g transform="translate(536, 495)" text-anchor="middle">
+    <text y="16" font-family="Georgia, serif" font-size="150" font-weight="700" fill="#ede9fe" fill-opacity="0.18">蛇</text>
+    <text y="188" font-family="Segoe UI, sans-serif" font-size="40" font-weight="800" letter-spacing="10" fill="#ede9fe" fill-opacity="0.65">TỴ · RẮN</text>
   </g>
 
   <!-- Subtle corner blossom dots -->
-  <g fill="#a78bfa" fill-opacity="0.28">
-    <circle cx="120" cy="110" r="6"/>
-    <circle cx="145" cy="92" r="4"/>
-    <circle cx="165" cy="122" r="5"/>
-    <circle cx="1480" cy="130" r="7"/>
-    <circle cx="1510" cy="155" r="4"/>
-    <circle cx="1455" cy="165" r="5"/>
+  <g fill="#a78bfa" fill-opacity="0.30">
+    <circle cx="95" cy="120" r="6"/>
+    <circle cx="120" cy="102" r="4"/>
+    <circle cx="140" cy="132" r="5"/>
+    <circle cx="960" cy="140" r="6"/>
+    <circle cx="988" cy="162" r="4"/>
   </g>
 </svg>

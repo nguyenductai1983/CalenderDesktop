@@ -9,15 +9,59 @@ pub struct NoteStore {
     pub(crate) db_path: Option<PathBuf>,
 }
 
-/// Trả về đường dẫn chuẩn lưu trữ SQLite:
-/// - Windows: `%APPDATA%\Company\CalenderDesktop\data\notes.db`
-/// - Linux: `~/.local/share/calenderdesktop/notes.db`
-pub fn default_db_path() -> Result<PathBuf, StorageError> {
+/// Đường dẫn dự phòng trong `%APPDATA%` (chỉ dùng khi thư mục chương trình bị chỉ đọc, ví dụ `C:\Program Files`)
+fn fallback_appdata_db_path() -> Result<PathBuf, StorageError> {
     let dirs = ProjectDirs::from("com", "Company", "CalenderDesktop")
         .ok_or(StorageError::DataDirUnavailable)?;
     let data_dir = dirs.data_dir();
     fs::create_dir_all(data_dir)?;
     Ok(data_dir.join("notes.db"))
+}
+
+/// Kiểm tra có quyền ghi tệp trong thư mục `dir` hay không
+fn is_dir_writable(dir: &Path) -> bool {
+    if fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".write_probe.tmp");
+    match fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&probe)
+    {
+        Ok(_) => {
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// Xác định đường dẫn lưu trữ SQLite theo chế độ Portable-First:
+/// 1. Ưu tiên lưu ngay trong thư mục chứa chương trình: `<thư_mục_chương_trình>/data/notes.db`
+///    (nếu thư mục chương trình chưa có `notes.db` nhưng `%APPDATA%` có bản cũ thì tự copy sang để giữ nguyên ghi chú).
+/// 2. Nếu thư mục chương trình không có quyền ghi (vd cài đặt ở `C:\Program Files`),
+///    tự động dự phòng sang `%APPDATA%\Company\CalenderDesktop\data\notes.db` để không bao giờ lỗi.
+pub fn default_db_path() -> Result<PathBuf, StorageError> {
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            let local_data_dir = exe_dir.join("data");
+            if is_dir_writable(&local_data_dir) {
+                let local_db = local_data_dir.join("notes.db");
+                if !local_db.exists() {
+                    if let Ok(legacy_db) = fallback_appdata_db_path() {
+                        if legacy_db.exists() && legacy_db != local_db {
+                            let _ = fs::copy(&legacy_db, &local_db);
+                        }
+                    }
+                }
+                return Ok(local_db);
+            }
+        }
+    }
+
+    fallback_appdata_db_path()
 }
 
 impl NoteStore {
@@ -89,5 +133,27 @@ impl NoteStore {
             ",
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_open_in_local_program_subdir() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "calender_desktop_test_{}",
+            std::process::id()
+        ));
+        let data_dir = tmp_dir.join("data");
+        assert!(is_dir_writable(&data_dir));
+        let db_file = data_dir.join("notes.db");
+
+        let store = NoteStore::open(&db_file).unwrap();
+        assert_eq!(store.db_path(), Some(db_file.as_path()));
+        assert!(db_file.exists());
+
+        let _ = fs::remove_dir_all(&tmp_dir);
     }
 }

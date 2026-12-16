@@ -23,9 +23,9 @@
 
 ## Dữ liệu ghi chú lưu ở đâu?
 
-- **Windows**: `%APPDATA%\Company\CalenderDesktop\data\notes.db`
-- **Linux**: `~/.local/share/calenderdesktop/notes.db`
-- Bản sao lưu thủ công khi nhấn **Sao lưu**: lưu tự động tại thư mục `backups/` cạnh tệp `notes.db` và tải thêm tệp `.json` ra máy.
+- **Ưu tiên nằm ngay trong thư mục chương trình**: `<thư_mục_chứa_exe>\data\notes.db` (dễ copy cả thư mục sang máy khác hoặc USB mà giữ trọn toàn bộ ghi chú và cài đặt).
+- **Tự động dự phòng**: nếu cài vào thư mục hệ thống chỉ đọc như `C:\Program Files`, app tự lưu tại `%APPDATA%\Company\CalenderDesktop\data\notes.db` để không bao giờ lỗi phân quyền.
+- Bản sao lưu thủ công khi nhấn **Sao lưu**: lưu tự động tại thư mục `data\backups\` cạnh tệp `notes.db` và tải thêm tệp `.json` ra máy.
 
 ## Chạy kiểm thử & Biên dịch
 

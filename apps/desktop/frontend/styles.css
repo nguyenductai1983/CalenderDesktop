@@ -21,9 +21,12 @@
   --widget-shell-bg: rgba(248, 250, 252, var(--widget-alpha));
   --widget-card-bg: rgba(255, 255, 255, calc(var(--widget-alpha) * 0.92));
   --widget-border: rgba(148, 163, 184, 0.45);
-  --bg-image-opacity: 0.38;
-  --glass-surface: rgba(255, 255, 255, 0.82);
-  --glass-surface-alt: rgba(248, 250, 252, 0.78);
+  --bg-image-opacity: 0.55;
+  --glass-surface: rgba(255, 255, 255, 0.68);
+  --glass-calendar-panel: rgba(255, 255, 255, 0.24);
+  --glass-day-cell: rgba(255, 255, 255, 0.14);
+  --glass-day-hover: rgba(255, 255, 255, 0.36);
+  --glass-border: rgba(15, 23, 42, 0.14);
 
   --tag-blue: #2563eb;
   --tag-red: #dc2626;
@@ -54,8 +57,11 @@ body[data-theme="dark"] {
   --widget-shell-bg: rgba(15, 23, 42, var(--widget-alpha));
   --widget-card-bg: rgba(30, 41, 59, calc(var(--widget-alpha) * 0.92));
   --widget-border: rgba(148, 163, 184, 0.28);
-  --glass-surface: rgba(30, 41, 59, 0.80);
-  --glass-surface-alt: rgba(15, 23, 42, 0.72);
+  --glass-surface: rgba(15, 23, 42, 0.68);
+  --glass-calendar-panel: rgba(15, 23, 42, 0.28);
+  --glass-day-cell: rgba(15, 23, 42, 0.16);
+  --glass-day-hover: rgba(30, 41, 59, 0.42);
+  --glass-border: rgba(241, 245, 249, 0.18);
 }
 
 * { box-sizing: border-box; }
@@ -104,7 +110,6 @@ body.has-zodiac-bg .zodiac-bg-layer {
 }
 
 body.has-zodiac-bg[data-mode="window"] .topbar,
-body.has-zodiac-bg[data-mode="window"] .calendar-panel,
 body.has-zodiac-bg[data-mode="window"] .day-card,
 body.has-zodiac-bg[data-mode="window"] .notes-section,
 body.has-zodiac-bg[data-mode="window"] .stat-card,
@@ -112,20 +117,50 @@ body.has-zodiac-bg[data-mode="window"] .holiday-sync-card,
 body.has-zodiac-bg[data-mode="window"] .archive-filters,
 body.has-zodiac-bg[data-mode="window"] .archive-card {
   background: var(--glass-surface);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: var(--glass-border);
 }
 
-body.has-zodiac-bg[data-mode="window"] .day-cell {
-  background: var(--glass-surface-alt);
+body.has-zodiac-bg .calendar-panel {
+  background: var(--glass-calendar-panel);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  border-color: var(--glass-border);
 }
 
-body.has-zodiac-bg[data-mode="window"] .day-cell.public-holiday {
-  background: var(--danger-soft);
+body.has-zodiac-bg .day-cell {
+  background: transparent;
+  border-color: var(--glass-border);
 }
 
-body.has-zodiac-bg[data-mode="window"] .day-cell.selected {
-  background: var(--primary-soft);
+body.has-zodiac-bg .day-cell:hover {
+  background: var(--glass-day-hover);
+}
+
+body.has-zodiac-bg .day-cell.other-month {
+  background: transparent;
+  opacity: 0.48;
+}
+
+body.has-zodiac-bg .day-cell.public-holiday {
+  background: rgba(220, 38, 38, 0.14);
+}
+
+body.has-zodiac-bg .day-cell.selected {
+  background: rgba(37, 99, 235, 0.18);
+}
+
+body.has-zodiac-bg .solar-num,
+body.has-zodiac-bg .lunar-num,
+body.has-zodiac-bg .weekdays-row div {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
+}
+
+body.has-zodiac-bg[data-theme="dark"] .solar-num,
+body.has-zodiac-bg[data-theme="dark"] .lunar-num,
+body.has-zodiac-bg[data-theme="dark"] .weekdays-row div {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 /* ================= DESKTOP WIDGET MODE ================= */
