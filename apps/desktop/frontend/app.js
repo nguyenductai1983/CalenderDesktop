@@ -1347,6 +1347,19 @@
           showToast(`Bạn đang dùng phiên bản mới nhất (v${info.current_version}).`);
         }
       });
+      await listen("day-changed", async (event) => {
+        const newToday = String(event.payload || "");
+        if (!newToday) return;
+        const wasOnOldToday = state.selectedDate === state.today;
+        state.today = newToday;
+        if (wasOnOldToday) {
+          const [y, m] = newToday.split("-").map(Number);
+          state.viewYear = y;
+          state.viewMonth = m;
+          state.selectedDate = newToday;
+        }
+        await reloadAll();
+      });
     }
 
     const info = await invoke("get_app_info");

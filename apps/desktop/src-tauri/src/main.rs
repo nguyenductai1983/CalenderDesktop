@@ -1,21 +1,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod day_icon;
 mod platform;
 mod updater;
 
 use calendar_core::models::build_calendar_day_with_feed;
 use calendar_core::{
-    normalize_github_raw_url, CalendarDay, MonthGrid, Note, NoteDraft, NoteFilter, NoteSummary,
-    NoteUpdate,
+    convert_solar_to_lunar, normalize_github_raw_url, CalendarDay, MonthGrid, Note, NoteDraft,
+    NoteFilter, NoteSummary, NoteUpdate, VIETNAM_TIMEZONE,
 };
 use calendar_storage::{HolidaySyncStatus, NoteStore};
-use chrono::{Local, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 use serde::Serialize;
 use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
@@ -869,11 +869,13 @@ fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
         }
     }
 
-    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
+    let today = Local::now().date_naive();
+    let icon = day_icon::build_day_icon(today.day());
+    let tooltip = build_today_tooltip(today);
 
     TrayIconBuilder::with_id("main-tray")
         .icon(icon)
-        .tooltip("Lịch Việt & Ghi chú (Click trái để mở / Click phải để tùy chỉnh)")
+        .tooltip(&tooltip)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
@@ -1002,6 +1004,32 @@ fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
     Ok(())
 }
 
+fn build_today_tooltip(date: NaiveDate) -> String {
+    let lunar = convert_solar_to_lunar(date.day(), date.month(), date.year(), VIETNAM_TIMEZONE);
+    let leap = if lunar.is_leap { "N" } else { "" };
+    format!(
+        "Lịch Việt · Hôm nay {:02}/{:02}/{} (ÂL {:02}/{:02}{})",
+        date.day(),
+        date.month(),
+        date.year(),
+        lunar.day,
+        lunar.month,
+        leap
+    )
+}
+
+/// Cập nhật đồng thời icon số ngày hiện tại lên cả thanh Taskbar (Window) lẫn khay System Tray
+fn apply_today_icon(app: &AppHandle, date: NaiveDate) {
+    let icon = day_icon::build_day_icon(date.day());
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_icon(icon.clone());
+    }
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let _ = tray.set_icon(Some(icon));
+        let _ = tray.set_tooltip(Some(build_today_tooltip(date)));
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -1040,6 +1068,9 @@ fn main() {
             });
 
             setup_tray(app.handle(), &initial_desktop)?;
+            let initial_today = Local::now().date_naive();
+            apply_today_icon(app.handle(), initial_today);
+
             if let Some(window) = app.get_webview_window("main") {
                 if initial_desktop.mode == "desktop" {
                     let _ = apply_window_mode(app.handle(), &window, "desktop");
@@ -1047,6 +1078,25 @@ fn main() {
                     let _ = window.set_size(preferred_normal_window_size(&window));
                     let _ = window.center();
                 }
+            }
+            // Theo dõi qua 00:00 sang ngày mới: tự đổi số trên icon Taskbar + System Tray + báo UI cập nhật ô Hôm nay
+            {
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let mut last_date = initial_today;
+                    loop {
+                        std::thread::sleep(Duration::from_secs(30));
+                        let now_date = Local::now().date_naive();
+                        if now_date != last_date {
+                            last_date = now_date;
+                            apply_today_icon(&app_handle, now_date);
+                            let _ = app_handle.emit(
+                                "day-changed",
+                                now_date.format("%Y-%m-%d").to_string(),
+                            );
+                        }
+                    }
+                });
             }
             // Đồng bộ ngầm ngày lễ từ GitHub nếu đã cấu hình & quá 12h (không làm chậm khởi động)
             if startup_sync_url.is_some() {
