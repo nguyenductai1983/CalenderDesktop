@@ -30,12 +30,15 @@ if git rev-parse "$TAG" >/dev/null 2>&1; then
   exit 1
 fi
 
-# Tự đồng bộ số phiên bản vào Cargo.toml và tauri.conf.json
+# Tự đồng bộ số phiên bản vào Cargo.toml, tauri.conf.json và Cargo.lock
 if [ -f "Cargo.toml" ]; then
   sed -i -E "0,/^version = \"[0-9]+\.[0-9]+\.[0-9]+\"/s//version = \"${VERSION}\"/" Cargo.toml
 fi
 if [ -f "apps/desktop/src-tauri/tauri.conf.json" ]; then
   sed -i -E "s/\"version\": \"[0-9]+\.[0-9]+\.[0-9]+\"/\"version\": \"${VERSION}\"/" apps/desktop/src-tauri/tauri.conf.json
+fi
+if command -v cargo >/dev/null 2>&1; then
+  cargo update -w --offline >/dev/null 2>&1 || true
 fi
 
 echo ""

@@ -38,6 +38,9 @@ powershell -NoProfile -Command ^
   "(Get-Content Cargo.toml) -replace 'version = \"[0-9]+\.[0-9]+\.[0-9]+\"', 'version = \"%VERSION%\"' | Set-Content Cargo.toml;" ^
   "(Get-Content apps/desktop/src-tauri/tauri.conf.json) -replace '\"version\": \"[0-9]+\.[0-9]+\.[0-9]+\"', '\"version\": \"%VERSION%\"' | Set-Content apps/desktop/src-tauri/tauri.conf.json"
 
+where cargo >nul 2>&1
+if %errorlevel%==0 cargo update -w --offline >nul 2>&1
+
 echo.
 echo -^> Dang phat hanh %TAG% (%COMMIT_MSG%)...
 git add .
