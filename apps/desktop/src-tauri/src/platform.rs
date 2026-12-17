@@ -7,8 +7,13 @@ use tauri::WebviewWindow;
 /// - Khi tắt: gỡ owner (`0`) để trở về cửa sổ Windows bình thường.
 #[cfg(windows)]
 pub fn apply_desktop_pinning(window: &WebviewWindow, pinned_to_desktop: bool) {
+    use std::ffi::c_void;
+    use std::mem::size_of;
     use std::ptr::null;
     use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         FindWindowW, SetWindowLongPtrW, SetWindowPos, GWLP_HWNDPARENT, HWND_BOTTOM,
         HWND_NOTOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
@@ -20,6 +25,15 @@ pub fn apply_desktop_pinning(window: &WebviewWindow, pinned_to_desktop: bool) {
     let hwnd: HWND = hwnd_handle.0 as HWND;
 
     unsafe {
+        // Tắt hiệu ứng pop-in của Windows DWM khi ghim widget để tránh khung chữ nhật chớp lúc mở
+        let disable_transitions: i32 = if pinned_to_desktop { 1 } else { 0 };
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_TRANSITIONS_FORCEDISABLED as u32,
+            &disable_transitions as *const i32 as *const c_void,
+            size_of::<i32>() as u32,
+        );
+
         if pinned_to_desktop {
             let progman_name: Vec<u16> = "Progman\0".encode_utf16().collect();
             let progman = FindWindowW(progman_name.as_ptr(), null());

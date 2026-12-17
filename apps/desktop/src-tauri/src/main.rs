@@ -32,6 +32,8 @@ struct TrayChecks {
 struct AppState {
     store: Mutex<NoteStore>,
     is_quitting: AtomicBool,
+    geometry_ready: AtomicBool,
+    window_revealed: AtomicBool,
     tray_checks: Mutex<Option<TrayChecks>>,
 }
 
@@ -132,8 +134,8 @@ fn read_desktop_state(store: &NoteStore) -> DesktopState {
         .ok()
         .flatten()
         .and_then(|v| v.parse::<f64>().ok())
-        .map(|v| v.clamp(0.35, 1.0))
-        .unwrap_or(0.84);
+        .map(|v| v.clamp(0.01, 1.0))
+        .unwrap_or(0.55);
 
     let locked = store
         .get_setting("desktop_locked")
@@ -198,7 +200,33 @@ fn save_desktop_geometry(store: &NoteStore, window: &WebviewWindow) {
     }
 }
 
-fn apply_window_mode(app: &AppHandle, window: &WebviewWindow, target_mode: &str) -> Result<DesktopState, String> {
+fn reveal_window_for_mode(app: &AppHandle, window: &WebviewWindow) {
+    let mode = app
+        .try_state::<AppState>()
+        .and_then(|s| s.store.lock().ok().map(|st| read_desktop_state(&st).mode))
+        .unwrap_or_else(|| "window".to_string());
+
+    if mode == "desktop" {
+        let _ = window.set_skip_taskbar(true);
+        platform::apply_desktop_pinning(window, true);
+        let _ = window.show();
+        platform::apply_desktop_pinning(window, true);
+        let _ = window.set_skip_taskbar(true);
+    } else {
+        if window.is_minimized().unwrap_or(false) {
+            let _ = window.unminimize();
+        }
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn configure_window_mode(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    target_mode: &str,
+    reveal: bool,
+) -> Result<DesktopState, String> {
     let state = app.state::<AppState>();
     let normalized_mode = if target_mode == "desktop" {
         "desktop"
@@ -217,7 +245,7 @@ fn apply_window_mode(app: &AppHandle, window: &WebviewWindow, target_mode: &str)
             .flatten()
             .unwrap_or_else(|| "window".to_string());
 
-        if current_mode == "desktop" && normalized_mode == "window" {
+        if current_mode == "desktop" && normalized_mode == "window" && reveal {
             save_desktop_geometry(&store, window);
         }
 
@@ -249,9 +277,18 @@ fn apply_window_mode(app: &AppHandle, window: &WebviewWindow, target_mode: &str)
         (read_desktop_state(&store), (dx, dy, dw, dh))
     };
 
+    // Khi đổi chế độ lúc đang hiển thị, ẩn tạm để thay đổi viền/kích thước/vị trí không bị giật khung
+    if reveal && window.is_visible().unwrap_or(false) {
+        let _ = window.hide();
+    }
+
     if normalized_mode == "desktop" {
-        let _ = window.unmaximize();
-        let _ = window.unminimize();
+        if window.is_maximized().unwrap_or(false) {
+            let _ = window.unmaximize();
+        }
+        if window.is_minimized().unwrap_or(false) {
+            let _ = window.unminimize();
+        }
         let _ = window.set_decorations(false);
         let _ = window.set_shadow(false);
         let _ = window.set_skip_taskbar(true);
@@ -286,8 +323,12 @@ fn apply_window_mode(app: &AppHandle, window: &WebviewWindow, target_mode: &str)
             let _ = window.set_position(PhysicalPosition::new(x, y));
         }
 
-        let _ = window.show();
         platform::apply_desktop_pinning(window, true);
+        if reveal {
+            let _ = window.show();
+            platform::apply_desktop_pinning(window, true);
+            let _ = window.set_skip_taskbar(true);
+        }
     } else {
         platform::apply_desktop_pinning(window, false);
         let _ = window.set_always_on_bottom(false);
@@ -297,13 +338,25 @@ fn apply_window_mode(app: &AppHandle, window: &WebviewWindow, target_mode: &str)
         let _ = window.set_resizable(true);
         let _ = window.set_size(preferred_normal_window_size(window));
         let _ = window.center();
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+        if reveal {
+            if window.is_minimized().unwrap_or(false) {
+                let _ = window.unminimize();
+            }
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
     }
 
     sync_tray_and_frontend(app, &desktop_state);
     Ok(desktop_state)
+}
+
+fn apply_window_mode(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    target_mode: &str,
+) -> Result<DesktopState, String> {
+    configure_window_mode(app, window, target_mode, true)
 }
 
 #[tauri::command]
@@ -384,7 +437,7 @@ fn set_desktop_opacity(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<DesktopState, String> {
-    let clamped = opacity.clamp(0.35, 1.0);
+    let clamped = opacity.clamp(0.01, 1.0);
     let desktop = {
         let store = lock_store(&state)?;
         store
@@ -447,6 +500,16 @@ fn set_autostart(
     };
     sync_tray_and_frontend(&app, &desktop);
     Ok(desktop)
+}
+
+#[tauri::command]
+fn reveal_main_window(app: AppHandle, window: WebviewWindow) {
+    if let Some(state) = app.try_state::<AppState>() {
+        if state.window_revealed.swap(true, Ordering::SeqCst) {
+            return;
+        }
+    }
+    reveal_window_for_mode(&app, &window);
 }
 
 #[tauri::command]
@@ -1064,6 +1127,8 @@ fn main() {
             app.manage(AppState {
                 store: Mutex::new(store),
                 is_quitting: AtomicBool::new(false),
+                geometry_ready: AtomicBool::new(false),
+                window_revealed: AtomicBool::new(false),
                 tray_checks: Mutex::new(None),
             });
 
@@ -1072,12 +1137,26 @@ fn main() {
             apply_today_icon(app.handle(), initial_today);
 
             if let Some(window) = app.get_webview_window("main") {
-                if initial_desktop.mode == "desktop" {
-                    let _ = apply_window_mode(app.handle(), &window, "desktop");
-                } else {
-                    let _ = window.set_size(preferred_normal_window_size(&window));
-                    let _ = window.center();
-                }
+                // Cấu hình sẵn toàn bộ kiểu cửa sổ/widget ở trạng thái ẩn để KHÔNG chớp khung khi khởi động;
+                // cửa sổ sẽ chỉ hiện mượt khi frontend render xong (gọi lệnh reveal_main_window).
+                let _ = configure_window_mode(app.handle(), &window, &initial_desktop.mode, false);
+            }
+            if let Some(state) = app.try_state::<AppState>() {
+                state.geometry_ready.store(true, Ordering::SeqCst);
+            }
+            // Dự phòng an toàn: nếu sau 2.5s frontend chưa gọi reveal_main_window thì tự hiển thị
+            {
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(2500));
+                    if let Some(state) = app_handle.try_state::<AppState>() {
+                        if !state.window_revealed.swap(true, Ordering::SeqCst) {
+                            if let Some(window) = app_handle.get_webview_window("main") {
+                                reveal_window_for_mode(&app_handle, &window);
+                            }
+                        }
+                    }
+                });
             }
             // Theo dõi qua 00:00 sang ngày mới: tự đổi số trên icon Taskbar + System Tray + báo UI cập nhật ô Hôm nay
             {
@@ -1129,6 +1208,9 @@ fn main() {
             }
             WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
                 let state = window.state::<AppState>();
+                if !state.geometry_ready.load(Ordering::SeqCst) {
+                    return;
+                }
                 if let Ok(store) = state.store.lock() {
                     if read_desktop_state(&store).mode == "desktop" {
                         if let Some(wv) = window.app_handle().get_webview_window("main") {
@@ -1148,6 +1230,7 @@ fn main() {
             set_desktop_locked,
             set_desktop_show_notes,
             set_autostart,
+            reveal_main_window,
             hide_to_tray,
             quit_app,
             start_window_drag,

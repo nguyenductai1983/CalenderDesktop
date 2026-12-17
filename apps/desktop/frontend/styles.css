@@ -93,7 +93,7 @@ html, body {
   padding: 0;
   height: 100%;
   font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto", sans-serif;
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
   font-size: 13.5px;
   line-height: 1.45;
@@ -124,6 +124,12 @@ html, body {
   height: 100vh;
   overflow: hidden;
   background: var(--bg);
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+body.app-ready .app-shell {
+  opacity: 1;
 }
 
 /* ================= ZODIAC BACKGROUND LAYER ================= */
@@ -218,34 +224,231 @@ body[data-mode="desktop"] {
 
 body[data-mode="desktop"] .app-shell {
   background: var(--widget-shell-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--widget-border);
+  backdrop-filter: blur(calc(var(--widget-alpha) * 14px));
+  -webkit-backdrop-filter: blur(calc(var(--widget-alpha) * 14px));
+  border: 1px solid rgba(148, 163, 184, calc(var(--widget-alpha) * 0.40));
   border-radius: 16px;
 }
 
-body[data-mode="desktop"] .calendar-panel,
+/* Tắt hoàn toàn backdrop-filter khi Độ rõ < 20% để WebView2 render chữ sắc nét 1:1 không bị nhòe */
+body[data-mode="desktop"].widget-clear .app-shell {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Khi kéo Độ rõ trên Widget xuống 1%, hình nền 12 con giáp bên trong cũng tự mờ theo để trong suốt hoàn toàn */
+body.has-zodiac-bg[data-mode="desktop"] .zodiac-bg-layer {
+  opacity: calc(var(--bg-image-opacity) * var(--widget-alpha));
+}
+
+body[data-mode="desktop"] .desktop-bar {
+  border-bottom-color: rgba(148, 163, 184, calc(var(--widget-alpha) * 0.35));
+}
+
+body[data-mode="desktop"] .calendar-panel {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+
 body[data-mode="desktop"] .day-card,
 body[data-mode="desktop"] .notes-section {
-  background: var(--widget-card-bg);
+  background: rgba(255, 255, 255, calc(var(--widget-alpha) * 0.45));
   box-shadow: none;
-  border-color: var(--widget-border);
+  border-color: rgba(148, 163, 184, calc(var(--widget-alpha) * 0.35));
+}
+
+body[data-mode="desktop"][data-theme="dark"] .day-card,
+body[data-mode="desktop"][data-theme="dark"] .notes-section {
+  background: rgba(19, 28, 49, calc(var(--widget-alpha) * 0.50));
 }
 
 body[data-mode="desktop"] .day-cell {
   background: transparent;
-  border-color: var(--widget-border);
-  padding: 5px 6px;
+  border-color: rgba(148, 163, 184, calc(var(--widget-alpha) * 0.32));
+  padding: 3px 4px;
+}
+
+body[data-mode="desktop"] .day-cell.other-month {
+  background: rgba(148, 163, 184, calc(var(--widget-alpha) * 0.08));
+}
+
+/* Bỏ toàn bộ nền trắng/đục ở các thẻ, nút, chip và khung ghi chú khi Widget trong suốt */
+body[data-mode="desktop"] .desktop-bar .btn-soft,
+body[data-mode="desktop"] .desktop-bar .btn-icon-sm,
+body[data-mode="desktop"] .nav-arrow,
+body[data-mode="desktop"] .btn-today-outline,
+body[data-mode="desktop"] .canchi-chip,
+body[data-mode="desktop"] .cell-holiday-tag.traditional,
+body[data-mode="desktop"] .almanac-details,
+body[data-mode="desktop"] .hour-pill,
+body[data-mode="desktop"] .meta-pill,
+body[data-mode="desktop"] .empty-state,
+body[data-mode="desktop"] .note-item {
+  background: rgba(255, 255, 255, calc(var(--widget-alpha) * 0.42));
+  border-color: rgba(148, 163, 184, calc(0.28 + var(--widget-alpha) * 0.30));
+  box-shadow: none;
+}
+
+body[data-mode="desktop"][data-theme="dark"] .desktop-bar .btn-soft,
+body[data-mode="desktop"][data-theme="dark"] .desktop-bar .btn-icon-sm,
+body[data-mode="desktop"][data-theme="dark"] .nav-arrow,
+body[data-mode="desktop"][data-theme="dark"] .btn-today-outline,
+body[data-mode="desktop"][data-theme="dark"] .canchi-chip,
+body[data-mode="desktop"][data-theme="dark"] .cell-holiday-tag.traditional,
+body[data-mode="desktop"][data-theme="dark"] .almanac-details,
+body[data-mode="desktop"][data-theme="dark"] .hour-pill,
+body[data-mode="desktop"][data-theme="dark"] .meta-pill,
+body[data-mode="desktop"][data-theme="dark"] .empty-state,
+body[data-mode="desktop"][data-theme="dark"] .note-item {
+  background: rgba(15, 23, 42, calc(var(--widget-alpha) * 0.48));
+  border-color: rgba(248, 250, 252, calc(0.18 + var(--widget-alpha) * 0.25));
+}
+
+body[data-mode="desktop"] .empty-state {
+  background: transparent;
+  border-style: dashed;
+  padding: 16px 10px;
+}
+
+body[data-mode="desktop"] .note-item:hover {
+  background: rgba(148, 163, 184, 0.16);
+}
+
+body[data-mode="desktop"] .btn-today-outline:hover {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+body[data-mode="desktop"] .canchi-row,
+body[data-mode="desktop"] .almanac-box {
+  border-top-color: rgba(148, 163, 184, calc(0.20 + var(--widget-alpha) * 0.25));
+}
+
+/* Xóa bỏ hoàn toàn glow trắng 8px gây mờ nhòe; dùng bóng siêu gọn sắc nét */
+body[data-mode="desktop"] .solar-num {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+body[data-mode="desktop"][data-theme="dark"] .solar-num,
+body[data-mode="desktop"][data-theme="dark"] .lunar-num,
+body[data-mode="desktop"][data-theme="dark"] .weekdays-row div,
+body[data-mode="desktop"][data-theme="dark"] .desktop-brand,
+body[data-mode="desktop"][data-theme="dark"] .opacity-control,
+body[data-mode="desktop"][data-theme="dark"] .month-select,
+body[data-mode="desktop"][data-theme="dark"] .year-input,
+body[data-mode="desktop"][data-theme="dark"] .detail-weekday,
+body[data-mode="desktop"][data-theme="dark"] .detail-solar-sub,
+body[data-mode="desktop"][data-theme="dark"] .detail-lunar-full,
+body[data-mode="desktop"][data-theme="dark"] .canchi-chip,
+body[data-mode="desktop"][data-theme="dark"] .section-header h2,
+body[data-mode="desktop"][data-theme="dark"] .empty-state,
+body[data-mode="desktop"][data-theme="dark"] .note-item-title,
+body[data-mode="desktop"][data-theme="dark"] .note-item-content,
+body[data-mode="desktop"][data-theme="dark"] .cell-holiday-tag {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.90);
+}
+
+body[data-mode="desktop"][data-theme="dark"] .detail-solar-sub,
+body[data-mode="desktop"][data-theme="dark"] .section-header h2,
+body[data-mode="desktop"][data-theme="dark"] .canchi-chip,
+body[data-mode="desktop"][data-theme="dark"] .desktop-brand,
+body[data-mode="desktop"][data-theme="dark"] .empty-state {
+  color: #f8fafc;
+}
+
+body[data-mode="desktop"][data-theme="dark"] .detail-lunar-full {
+  color: #fdba74;
+}
+
+body[data-mode="desktop"][data-theme="dark"] .day-cell.other-month .solar-num,
+body[data-mode="desktop"][data-theme="dark"] .day-cell.other-month .lunar-num {
+  color: #94a3b8 !important;
 }
 
 body[data-mode="desktop"] .main-calendar {
-  padding: 10px 12px 12px;
+  padding: 8px 10px 10px;
   gap: 10px;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: 1fr 290px;
 }
 
+body[data-mode="desktop"] .month-holidays-card {
+  display: none;
+}
+
+body[data-mode="desktop"] .day-card {
+  padding: 10px 12px;
+}
+
+body[data-mode="desktop"] .notes-section {
+  padding: 10px 12px;
+  overflow: visible;
+}
+
+body[data-mode="desktop"] .detail-panel {
+  overflow: visible;
+}
+
+/* Hộp soạn ghi chú nổi thoáng rộng giữa màn hình khi đang ở chế độ Ghim nền Desktop */
+.note-form-backdrop {
+  display: none;
+}
+
+body[data-mode="desktop"] .note-form-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 840;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(4px);
+  border-radius: 16px;
+}
+
+body[data-mode="desktop"] .note-form {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, calc(100vw - 28px));
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  z-index: 850;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-lg);
+}
+
+body[data-mode="desktop"] .note-form textarea {
+  min-height: 92px;
+}
+
+/* Cho phép mở popup ghi chú ngay cả khi đang bật chế độ Widget thu gọn (Ẩn cột ghi chú) */
 body[data-mode="desktop"].desktop-compact .main-calendar { grid-template-columns: 1fr; }
-body[data-mode="desktop"].desktop-compact .detail-panel { display: none; }
+body[data-mode="desktop"].desktop-compact .detail-panel {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 830;
+}
+body[data-mode="desktop"].desktop-compact .detail-panel .day-card,
+body[data-mode="desktop"].desktop-compact .detail-panel .section-header,
+body[data-mode="desktop"].desktop-compact .detail-panel .day-notes-list {
+  display: none;
+}
+body[data-mode="desktop"].desktop-compact .detail-panel .notes-section {
+  background: transparent;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+body[data-mode="desktop"].desktop-compact .note-form-backdrop,
+body[data-mode="desktop"].desktop-compact .note-form {
+  pointer-events: auto;
+}
 body[data-mode="desktop"] .calendar-panel { padding: 10px; }
 body[data-mode="desktop"] .legend { display: none; }
 body[data-mode="desktop"] .solar-num { font-size: 25px; }

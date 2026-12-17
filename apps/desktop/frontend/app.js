@@ -166,6 +166,7 @@
     btnNewNote: document.getElementById("btn-new-note"),
 
     noteForm: document.getElementById("note-form"),
+    noteFormBackdrop: document.getElementById("note-form-backdrop"),
     formModeTitle: document.getElementById("form-mode-title"),
     btnCancelEdit: document.getElementById("btn-cancel-edit"),
     noteId: document.getElementById("note-id"),
@@ -378,6 +379,7 @@
     els.desktopBar.classList.toggle("hidden", !isDesktop);
 
     document.documentElement.style.setProperty("--widget-alpha", String(state.desktop.opacity));
+    document.body.classList.toggle("widget-clear", isDesktop && state.desktop.opacity < 0.2);
     els.desktopOpacitySlider.value = String(Math.round(state.desktop.opacity * 100));
 
     els.desktopDragHandle.classList.toggle("locked", state.desktop.locked);
@@ -420,6 +422,13 @@
 
   function openNoteForm(focusTitle = true) {
     els.noteForm.classList.remove("hidden");
+    els.noteFormBackdrop.classList.remove("hidden");
+    if (state.desktop.mode === "desktop" && state.selectedDate) {
+      els.formModeTitle.textContent =
+        state.editingNoteId !== null
+          ? `Sửa ghi chú (${formatDisplayDate(state.selectedDate)})`
+          : `Thêm ghi chú · ${formatDisplayDate(state.selectedDate)}`;
+    }
     // Thu gọn danh sách ngày lễ tháng để dành không gian soạn ghi chú trên màn hình 768p
     els.monthHolidaysList.classList.add("hidden");
     els.btnToggleMonthHolidays.textContent = "Mở rộng ▾";
@@ -436,6 +445,7 @@
     setFormColor("blue");
     els.formModeTitle.textContent = "Thêm ghi chú mới";
     els.noteForm.classList.add("hidden");
+    els.noteFormBackdrop.classList.add("hidden");
   }
 
   function startEditNote(note) {
@@ -558,10 +568,6 @@
       });
 
       btn.addEventListener("dblclick", async () => {
-        if (state.desktop.mode === "desktop" && !state.desktop.show_notes_in_desktop) {
-          const updated = await invoke("set_desktop_show_notes", { show: true });
-          applyDesktopState(updated);
-        }
         openNoteForm(true);
       });
 
@@ -926,8 +932,9 @@
 
     let opacityDebounce = null;
     els.desktopOpacitySlider.addEventListener("input", () => {
-      const val = Math.max(0.35, Math.min(1.0, Number(els.desktopOpacitySlider.value) / 100));
+      const val = Math.max(0.01, Math.min(1.0, Number(els.desktopOpacitySlider.value) / 100));
       document.documentElement.style.setProperty("--widget-alpha", String(val));
+      document.body.classList.toggle("widget-clear", val < 0.2);
       clearTimeout(opacityDebounce);
       opacityDebounce = setTimeout(async () => {
         const updated = await invoke("set_desktop_opacity", { opacity: val });
@@ -1162,6 +1169,7 @@
       openNoteForm(true);
     });
     els.btnCancelEdit.addEventListener("click", closeNoteForm);
+    els.noteFormBackdrop.addEventListener("click", closeNoteForm);
 
     els.btnToggleAlmanac.addEventListener("click", () => {
       const isHidden = els.almanacDetails.classList.toggle("hidden");
@@ -1298,6 +1306,9 @@
         closeMoreMenu();
         closeBgModal();
         closeUpdateModal();
+        if (!els.noteForm.classList.contains("hidden")) {
+          closeNoteForm();
+        }
         return;
       }
       if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "k")) {
@@ -1323,63 +1334,78 @@
     bindEvents();
 
     if (!invoke) {
+      document.body.classList.add("app-ready");
       showToast("Vui lòng chạy ứng dụng qua môi trường Tauri Desktop.");
       return;
     }
 
-    if (listen) {
-      await listen("desktop-state-changed", (event) => {
-        applyDesktopState(event.payload);
-      });
-      await listen("holidays-synced", async (event) => {
-        applyHolidaySyncStatus(event.payload);
-        await loadMonthGrid();
-        if (state.selectedDate) {
-          await loadDayDetails(state.selectedDate);
-        }
-      });
-      await listen("app-update-available", (event) => {
-        showUpdateBanner(event.payload);
-      });
-      await listen("app-update-checked", (event) => {
-        const info = event.payload;
-        if (info && !info.has_update) {
-          showToast(`Bạn đang dùng phiên bản mới nhất (v${info.current_version}).`);
-        }
-      });
-      await listen("day-changed", async (event) => {
-        const newToday = String(event.payload || "");
-        if (!newToday) return;
-        const wasOnOldToday = state.selectedDate === state.today;
-        state.today = newToday;
-        if (wasOnOldToday) {
-          const [y, m] = newToday.split("-").map(Number);
-          state.viewYear = y;
-          state.viewMonth = m;
-          state.selectedDate = newToday;
-        }
-        await reloadAll();
+    try {
+      if (listen) {
+        await listen("desktop-state-changed", (event) => {
+          applyDesktopState(event.payload);
+        });
+        await listen("holidays-synced", async (event) => {
+          applyHolidaySyncStatus(event.payload);
+          await loadMonthGrid();
+          if (state.selectedDate) {
+            await loadDayDetails(state.selectedDate);
+          }
+        });
+        await listen("app-update-available", (event) => {
+          showUpdateBanner(event.payload);
+        });
+        await listen("app-update-checked", (event) => {
+          const info = event.payload;
+          if (info && !info.has_update) {
+            showToast(`Bạn đang dùng phiên bản mới nhất (v${info.current_version}).`);
+          }
+        });
+        await listen("day-changed", async (event) => {
+          const newToday = String(event.payload || "");
+          if (!newToday) return;
+          const wasOnOldToday = state.selectedDate === state.today;
+          state.today = newToday;
+          if (wasOnOldToday) {
+            const [y, m] = newToday.split("-").map(Number);
+            state.viewYear = y;
+            state.viewMonth = m;
+            state.selectedDate = newToday;
+          }
+          await reloadAll();
+        });
+      }
+
+      const info = await invoke("get_app_info");
+      state.today = info.today;
+      state.selectedDate = info.today;
+      const [y, m] = info.today.split("-").map(Number);
+      state.viewYear = y;
+      state.viewMonth = m;
+      els.statDbPath.textContent = info.db_path;
+      els.topbarVersion.textContent = `v${info.app_version}`;
+      els.appVersionText.textContent = `Phiên bản hiện tại: v${info.app_version} · Nguồn cập nhật: ${info.github_repo}`;
+      applyTheme(info.theme);
+      applyDesktopState(info.desktop);
+      if (info.background) {
+        state.background = info.background;
+        renderZodiacBackground();
+      }
+      applyHolidaySyncStatus(info.holiday_sync);
+
+      await reloadAll();
+    } finally {
+      // Ép trình duyệt chốt layout hoàn toàn rồi mới cho Rust hiện cửa sổ và fade-in êm ái
+      void document.body.offsetHeight;
+      await new Promise((resolve) => setTimeout(resolve, 35));
+      try {
+        await invoke("reveal_main_window");
+      } catch (_) {}
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.body.classList.add("app-ready");
+        });
       });
     }
-
-    const info = await invoke("get_app_info");
-    state.today = info.today;
-    state.selectedDate = info.today;
-    const [y, m] = info.today.split("-").map(Number);
-    state.viewYear = y;
-    state.viewMonth = m;
-    els.statDbPath.textContent = info.db_path;
-    els.topbarVersion.textContent = `v${info.app_version}`;
-    els.appVersionText.textContent = `Phiên bản hiện tại: v${info.app_version} · Nguồn cập nhật: ${info.github_repo}`;
-    applyTheme(info.theme);
-    applyDesktopState(info.desktop);
-    if (info.background) {
-      state.background = info.background;
-      renderZodiacBackground();
-    }
-    applyHolidaySyncStatus(info.holiday_sync);
-
-    await reloadAll();
   }
 
   bootstrap();

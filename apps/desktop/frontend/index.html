@@ -19,9 +19,9 @@
       </div>
 
       <div class="desktop-bar-controls">
-        <label class="opacity-control" title="Độ rõ / trong suốt của Widget trên màn hình nền">
+        <label class="opacity-control" title="Độ rõ / trong suốt của Widget trên màn hình nền (1%–100%)">
           <span>Độ rõ</span>
-          <input id="desktop-opacity-slider" type="range" min="35" max="100" value="84" />
+          <input id="desktop-opacity-slider" type="range" min="1" max="100" value="55" />
         </label>
 
         <button id="btn-desktop-notes" class="btn btn-xs btn-soft" type="button" title="Hiện / Ẩn khung ghi chú">
@@ -238,7 +238,9 @@
 
           <div id="day-notes-list" class="day-notes-list"></div>
 
-          <!-- Collapsible Note Editor (clean & uncluttered until opened!) -->
+          <div id="note-form-backdrop" class="note-form-backdrop hidden" aria-hidden="true"></div>
+
+          <!-- Collapsible Note Editor (inline in Window mode, spacious floating overlay in Desktop Widget mode) -->
           <form id="note-form" class="note-form hidden">
             <div class="form-header">
               <strong id="form-mode-title">Thêm ghi chú mới</strong>
