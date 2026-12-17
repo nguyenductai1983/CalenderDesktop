@@ -2,12 +2,13 @@
 
 mod day_icon;
 mod platform;
+mod reminder;
 mod updater;
 
 use calendar_core::models::build_calendar_day_with_feed;
 use calendar_core::{
     convert_solar_to_lunar, normalize_github_raw_url, CalendarDay, MonthGrid, Note, NoteDraft,
-    NoteFilter, NoteSummary, NoteUpdate, VIETNAM_TIMEZONE,
+    NoteFilter, NoteSummary, NoteUpdate, ReminderSettings, VIETNAM_TIMEZONE,
 };
 use calendar_storage::{HolidaySyncStatus, NoteStore};
 use chrono::{Datelike, Local, NaiveDate};
@@ -23,6 +24,8 @@ use tauri::{
     WebviewWindow, WindowEvent, Wry,
 };
 
+const CHANGELOG_MD: &str = include_str!("../../../../CHANGELOG.md");
+
 struct TrayChecks {
     desktop_mode: CheckMenuItem<Wry>,
     locked: CheckMenuItem<Wry>,
@@ -35,6 +38,8 @@ struct AppState {
     geometry_ready: AtomicBool,
     window_revealed: AtomicBool,
     tray_checks: Mutex<Option<TrayChecks>>,
+    current_popup: Mutex<Option<reminder::ReminderPopupPayload>>,
+    last_reminder_sig: Mutex<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -77,6 +82,8 @@ struct AppInfo {
     desktop: DesktopState,
     background: BackgroundState,
     holiday_sync: HolidaySyncStatus,
+    reminder_settings: ReminderSettings,
+    show_whats_new: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -374,6 +381,15 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
     let desktop = read_desktop_state(&store);
     let background = read_background_state(&store);
     let holiday_sync = store.get_holiday_sync_status().map_err(|e| e.to_string())?;
+    let reminder_settings = store.get_reminder_settings();
+    let last_seen = store.get_setting("last_seen_version").ok().flatten();
+    let show_whats_new = match last_seen.as_deref() {
+        Some(prev) => prev != updater::CURRENT_APP_VERSION,
+        None => {
+            let _ = store.set_setting("last_seen_version", updater::CURRENT_APP_VERSION);
+            false
+        }
+    };
 
     Ok(AppInfo {
         today,
@@ -384,7 +400,22 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
         desktop,
         background,
         holiday_sync,
+        reminder_settings,
+        show_whats_new,
     })
+}
+
+#[tauri::command]
+fn get_changelog() -> String {
+    CHANGELOG_MD.to_string()
+}
+
+#[tauri::command]
+fn mark_whats_new_seen(state: State<'_, AppState>) -> Result<(), String> {
+    let store = lock_store(&state)?;
+    store
+        .set_setting("last_seen_version", updater::CURRENT_APP_VERSION)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -570,27 +601,250 @@ fn get_day_details(
 }
 
 #[tauri::command]
-fn create_note(draft: NoteDraft, state: State<'_, AppState>) -> Result<Note, String> {
-    let store = lock_store(&state)?;
-    store.create_note(&draft).map_err(|e| e.to_string())
+fn create_note(
+    draft: NoteDraft,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Note, String> {
+    let note = {
+        let store = lock_store(&state)?;
+        store.create_note(&draft).map_err(|e| e.to_string())?
+    };
+    evaluate_and_dispatch_reminders(&app, false, false);
+    Ok(note)
 }
 
 #[tauri::command]
-fn update_note(update: NoteUpdate, state: State<'_, AppState>) -> Result<Note, String> {
-    let store = lock_store(&state)?;
-    store.update_note(&update).map_err(|e| e.to_string())
+fn update_note(
+    update: NoteUpdate,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Note, String> {
+    let note = {
+        let store = lock_store(&state)?;
+        store.update_note(&update).map_err(|e| e.to_string())?
+    };
+    evaluate_and_dispatch_reminders(&app, false, false);
+    Ok(note)
 }
 
 #[tauri::command]
-fn delete_note(id: i64, state: State<'_, AppState>) -> Result<(), String> {
-    let store = lock_store(&state)?;
-    store.delete_note(id).map_err(|e| e.to_string())
+fn delete_note(id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    {
+        let store = lock_store(&state)?;
+        store.delete_note(id).map_err(|e| e.to_string())?;
+    }
+    refresh_active_popup_after_action(&app);
+    Ok(())
 }
 
 #[tauri::command]
 fn toggle_pin_note(id: i64, state: State<'_, AppState>) -> Result<Note, String> {
     let store = lock_store(&state)?;
     store.toggle_pin(id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn toggle_done_note(
+    id: i64,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Note, String> {
+    let note = {
+        let store = lock_store(&state)?;
+        store.toggle_done(id).map_err(|e| e.to_string())?
+    };
+    refresh_active_popup_after_action(&app);
+    let _ = app.emit("notes-updated", ());
+    Ok(note)
+}
+
+#[tauri::command]
+fn get_reminder_settings(state: State<'_, AppState>) -> Result<ReminderSettings, String> {
+    let store = lock_store(&state)?;
+    Ok(store.get_reminder_settings())
+}
+
+#[tauri::command]
+fn save_reminder_settings(
+    settings: ReminderSettings,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<ReminderSettings, String> {
+    let saved = {
+        let store = lock_store(&state)?;
+        store
+            .save_reminder_settings(&settings)
+            .map_err(|e| e.to_string())?
+    };
+    if !saved.enabled {
+        reminder::close_popup(&app);
+        if let Ok(mut sig) = state.last_reminder_sig.lock() {
+            sig.clear();
+        }
+        if let Ok(mut cur) = state.current_popup.lock() {
+            *cur = None;
+        }
+    } else {
+        evaluate_and_dispatch_reminders(&app, false, false);
+    }
+    Ok(saved)
+}
+
+#[tauri::command]
+fn get_reminder_popup_data(
+    state: State<'_, AppState>,
+) -> Option<reminder::ReminderPopupPayload> {
+    state.current_popup.lock().ok().and_then(|g| g.clone())
+}
+
+#[tauri::command]
+fn snooze_reminder(
+    note_id: i64,
+    minutes: i64,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if note_id < 0 {
+        // Nhắc nhở thử nghiệm
+        if let Ok(mut cur) = state.current_popup.lock() {
+            *cur = None;
+        }
+        reminder::close_popup(&app);
+        return Ok(());
+    }
+    {
+        let store = lock_store(&state)?;
+        store
+            .snooze_reminder(note_id, Local::now(), minutes)
+            .map_err(|e| e.to_string())?;
+    }
+    refresh_active_popup_after_action(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn dismiss_reminder(
+    note_id: i64,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if note_id < 0 {
+        if let Ok(mut cur) = state.current_popup.lock() {
+            *cur = None;
+        }
+        reminder::close_popup(&app);
+        return Ok(());
+    }
+    {
+        let store = lock_store(&state)?;
+        store
+            .dismiss_reminder_for_day(note_id, Local::now().date_naive())
+            .map_err(|e| e.to_string())?;
+    }
+    refresh_active_popup_after_action(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn dismiss_all_reminders(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let ids: Vec<i64> = state
+        .current_popup
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|p| p.reminders.iter().map(|r| r.note.id).collect()))
+        .unwrap_or_default();
+
+    let today = Local::now().date_naive();
+    {
+        let store = lock_store(&state)?;
+        for id in ids {
+            if id >= 0 {
+                let _ = store.dismiss_reminder_for_day(id, today);
+            }
+        }
+    }
+    if let Ok(mut cur) = state.current_popup.lock() {
+        *cur = None;
+    }
+    if let Ok(mut sig) = state.last_reminder_sig.lock() {
+        sig.clear();
+    }
+    reminder::close_popup(&app);
+    update_tray_tooltip_count(&app, 0);
+    Ok(())
+}
+
+#[tauri::command]
+fn complete_reminder_note(
+    note_id: i64,
+    occurrence_date: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if note_id < 0 {
+        if let Ok(mut cur) = state.current_popup.lock() {
+            *cur = None;
+        }
+        reminder::close_popup(&app);
+        return Ok(());
+    }
+    {
+        let store = lock_store(&state)?;
+        store
+            .complete_reminder(note_id, &occurrence_date)
+            .map_err(|e| e.to_string())?;
+    }
+    let _ = app.emit("notes-updated", ());
+    refresh_active_popup_after_action(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn test_reminder_popup(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let (theme, sound_enabled) = {
+        let store = lock_store(&state)?;
+        let theme = store
+            .get_setting("theme")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "light".to_string());
+        let sound_enabled = store.get_reminder_settings().sound_enabled;
+        (theme, sound_enabled)
+    };
+    let payload = reminder::ReminderPopupPayload {
+        reminders: vec![reminder::build_sample_test_reminder()],
+        theme,
+        sound_enabled,
+        is_test: true,
+    };
+    if let Ok(mut cur) = state.current_popup.lock() {
+        *cur = Some(payload.clone());
+    }
+    reminder::show_or_update_popup(&app, &payload);
+    Ok(())
+}
+
+#[tauri::command]
+fn focus_note_date(solar_date: String, app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        let mode = app
+            .try_state::<AppState>()
+            .and_then(|s| s.store.lock().ok().map(|st| read_desktop_state(&st).mode))
+            .unwrap_or_else(|| "window".to_string());
+
+        if mode == "desktop" {
+            let _ = apply_window_mode(&app, &window, "window");
+        } else {
+            if window.is_minimized().unwrap_or(false) {
+                let _ = window.unminimize();
+            }
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        let _ = app.emit("focus-date", solar_date);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -1094,6 +1348,152 @@ fn build_today_tooltip(date: NaiveDate) -> String {
     )
 }
 
+fn build_today_tooltip_with_reminders(date: NaiveDate, due_count: usize) -> String {
+    let base = build_today_tooltip(date);
+    if due_count > 0 {
+        format!("{base} · {due_count} nhắc nhở")
+    } else {
+        base
+    }
+}
+
+fn update_tray_tooltip_count(app: &AppHandle, due_count: usize) {
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let today = Local::now().date_naive();
+        let _ = tray.set_tooltip(Some(build_today_tooltip_with_reminders(today, due_count)));
+    }
+}
+
+/// Quét các ghi chú đến hạn và bật Popup khi có nhắc nhở mới (hoặc hết hạn hoãn)
+fn evaluate_and_dispatch_reminders(
+    app: &AppHandle,
+    startup_bypass_time: bool,
+    force_show: bool,
+) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+
+    let (due, theme, sound_enabled) = {
+        let Ok(store) = state.store.lock() else {
+            return;
+        };
+        let due = store
+            .due_reminders(Local::now(), startup_bypass_time)
+            .unwrap_or_default();
+        let theme = store
+            .get_setting("theme")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "light".to_string());
+        let sound_enabled = store.get_reminder_settings().sound_enabled;
+        (due, theme, sound_enabled)
+    };
+
+    update_tray_tooltip_count(app, due.len());
+
+    if due.is_empty() {
+        let is_test_open = state
+            .current_popup
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|p| p.is_test))
+            .unwrap_or(false);
+        if !is_test_open {
+            if let Ok(mut sig) = state.last_reminder_sig.lock() {
+                sig.clear();
+            }
+            if let Ok(mut cur) = state.current_popup.lock() {
+                *cur = None;
+            }
+            reminder::close_popup(app);
+        }
+        return;
+    }
+
+    let sig = reminder::build_signature(&due);
+    let should_open = {
+        let Ok(mut prev) = state.last_reminder_sig.lock() else {
+            return;
+        };
+        if force_show || *prev != sig {
+            *prev = sig;
+            true
+        } else {
+            false
+        }
+    };
+
+    if should_open {
+        let payload = reminder::ReminderPopupPayload {
+            reminders: due,
+            theme,
+            sound_enabled,
+            is_test: false,
+        };
+        if let Ok(mut cur) = state.current_popup.lock() {
+            *cur = Some(payload.clone());
+        }
+        reminder::show_or_update_popup(app, &payload);
+    }
+}
+
+/// Cập nhật lại Popup ngay lập tức sau khi người dùng bấm Hoãn / Đóng / Đã xong trên từng mục
+fn refresh_active_popup_after_action(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+
+    let (due, theme, sound_enabled) = {
+        let Ok(store) = state.store.lock() else {
+            return;
+        };
+        let due = store.due_reminders(Local::now(), true).unwrap_or_default();
+        let theme = store
+            .get_setting("theme")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "light".to_string());
+        let sound_enabled = store.get_reminder_settings().sound_enabled;
+        (due, theme, sound_enabled)
+    };
+
+    update_tray_tooltip_count(app, due.len());
+
+    if due.is_empty() {
+        if let Ok(mut sig) = state.last_reminder_sig.lock() {
+            sig.clear();
+        }
+        if let Ok(mut cur) = state.current_popup.lock() {
+            *cur = None;
+        }
+        reminder::close_popup(app);
+        return;
+    }
+
+    let sig = reminder::build_signature(&due);
+    if let Ok(mut prev) = state.last_reminder_sig.lock() {
+        *prev = sig;
+    }
+    let payload = reminder::ReminderPopupPayload {
+        reminders: due,
+        theme,
+        // Không phát lại chuông khi người dùng vừa thao tác bớt 1 mục trên popup
+        sound_enabled: false,
+        is_test: false,
+    };
+    let _ = sound_enabled;
+    if let Ok(mut cur) = state.current_popup.lock() {
+        *cur = Some(payload.clone());
+    }
+    if app
+        .get_webview_window(reminder::REMINDER_WINDOW_LABEL)
+        .is_some()
+    {
+        reminder::show_or_update_popup(app, &payload);
+    }
+}
+
 /// Cập nhật đồng thời icon số ngày hiện tại lên cả thanh Taskbar (Window) lẫn khay System Tray
 fn apply_today_icon(app: &AppHandle, date: NaiveDate) {
     let icon = day_icon::build_day_icon(date.day());
@@ -1143,6 +1543,8 @@ fn main() {
                 geometry_ready: AtomicBool::new(false),
                 window_revealed: AtomicBool::new(false),
                 tray_checks: Mutex::new(None),
+                current_popup: Mutex::new(None),
+                last_reminder_sig: Mutex::new(String::new()),
             });
 
             setup_tray(app.handle(), &initial_desktop)?;
@@ -1197,6 +1599,18 @@ fn main() {
                     let _ = run_holiday_sync_blocking(&app_handle, None);
                 });
             }
+            // Vòng lặp ngầm kiểm tra ghi chú đến hạn nhắc nhở (kiểm tra lần đầu sau 3s, sau đó mỗi 20s)
+            {
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(3));
+                    evaluate_and_dispatch_reminders(&app_handle, true, false);
+                    loop {
+                        std::thread::sleep(Duration::from_secs(20));
+                        evaluate_and_dispatch_reminders(&app_handle, false, false);
+                    }
+                });
+            }
             // Kiểm tra ngầm phiên bản mới trên GitHub Releases (sau 2 giây, không làm chậm khởi động)
             {
                 let app_handle = app.handle().clone();
@@ -1211,31 +1625,38 @@ fn main() {
             }
             Ok(())
         })
-        .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. } => {
-                let state = window.state::<AppState>();
-                if !state.is_quitting.load(Ordering::SeqCst) {
-                    api.prevent_close();
-                    let _ = window.hide();
-                }
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
             }
-            WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-                let state = window.state::<AppState>();
-                if !state.geometry_ready.load(Ordering::SeqCst) {
-                    return;
-                }
-                if let Ok(store) = state.store.lock() {
-                    if read_desktop_state(&store).mode == "desktop" {
-                        if let Some(wv) = window.app_handle().get_webview_window("main") {
-                            save_desktop_geometry(&store, &wv);
-                        }
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    let state = window.state::<AppState>();
+                    if !state.is_quitting.load(Ordering::SeqCst) {
+                        api.prevent_close();
+                        let _ = window.hide();
                     }
-                };
+                }
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                    let state = window.state::<AppState>();
+                    if !state.geometry_ready.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    if let Ok(store) = state.store.lock() {
+                        if read_desktop_state(&store).mode == "desktop" {
+                            if let Some(wv) = window.app_handle().get_webview_window("main") {
+                                save_desktop_geometry(&store, &wv);
+                            }
+                        }
+                    };
+                }
+                _ => {}
             }
-            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
+            get_changelog,
+            mark_whats_new_seen,
             set_theme,
             set_background_settings,
             set_window_mode,
@@ -1253,6 +1674,16 @@ fn main() {
             update_note,
             delete_note,
             toggle_pin_note,
+            toggle_done_note,
+            get_reminder_settings,
+            save_reminder_settings,
+            get_reminder_popup_data,
+            snooze_reminder,
+            dismiss_reminder,
+            dismiss_all_reminders,
+            complete_reminder_note,
+            test_reminder_popup,
+            focus_note_date,
             search_notes,
             get_summary,
             export_notes_backup,

@@ -15,6 +15,7 @@ pub use lunar::{
     jd_from_date, LunarDate, VIETNAM_TIMEZONE,
 };
 pub use models::{
-    CalendarDay, MonthGrid, Note, NoteDraft, NoteFilter, NoteSummary, NoteUpdate,
+    CalendarDay, DueReminder, MonthGrid, Note, NoteDraft, NoteFilter, NoteSummary, NoteUpdate,
+    ReminderSettings,
 };
 pub use text::normalize_vietnamese;

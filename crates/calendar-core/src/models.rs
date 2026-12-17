@@ -35,6 +35,10 @@ pub struct MonthGrid {
     pub days: Vec<CalendarDay>,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Note {
     pub id: i64,
@@ -47,6 +51,14 @@ pub struct Note {
     pub is_leap_month: bool,
     pub color_tag: String,
     pub is_pinned: bool,
+    #[serde(default = "default_true")]
+    pub reminder_enabled: bool,
+    #[serde(default)]
+    pub reminder_time: Option<String>,
+    #[serde(default)]
+    pub remind_before_days: u32,
+    #[serde(default)]
+    pub is_done: bool,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -59,6 +71,12 @@ pub struct NoteDraft {
     pub is_lunar_recurring: bool,
     pub color_tag: String,
     pub is_pinned: bool,
+    #[serde(default = "default_true")]
+    pub reminder_enabled: bool,
+    #[serde(default)]
+    pub reminder_time: Option<String>,
+    #[serde(default)]
+    pub remind_before_days: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,6 +88,46 @@ pub struct NoteUpdate {
     pub is_lunar_recurring: bool,
     pub color_tag: String,
     pub is_pinned: bool,
+    #[serde(default = "default_true")]
+    pub reminder_enabled: bool,
+    #[serde(default)]
+    pub reminder_time: Option<String>,
+    #[serde(default)]
+    pub remind_before_days: u32,
+    #[serde(default)]
+    pub is_done: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DueReminder {
+    pub note: Note,
+    /// Ngày diễn ra sự kiện (YYYY-MM-DD)
+    pub occurrence_date: String,
+    /// Số ngày còn lại tới sự kiện (0 = hôm nay, 1 = ngày mai, ...)
+    pub days_until: u32,
+    /// Nhãn Âm lịch ngắn của ngày sự kiện (vd "15/07")
+    pub lunar_label: String,
+    /// Giờ nhắc hiệu lực ("HH:MM")
+    pub effective_time: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReminderSettings {
+    pub enabled: bool,
+    pub default_time: String,
+    pub sound_enabled: bool,
+    pub startup_popup: bool,
+}
+
+impl Default for ReminderSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            default_time: "08:00".to_string(),
+            sound_enabled: true,
+            startup_popup: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

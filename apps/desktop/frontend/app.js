@@ -8,6 +8,7 @@
     lock: `<svg class="svg-icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
     unlock: `<svg class="svg-icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/></svg>`,
     pin: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h1V3H7v2h1a1 1 0 0 1 1 1Z"/></svg>`,
+    check: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>`,
     edit: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
     trash: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
   };
@@ -52,7 +53,14 @@
     selectedDate: "",
     selectedColor: "blue",
     editingNoteId: null,
+    editingNoteIsDone: false,
     theme: "light",
+    reminderSettings: {
+      enabled: true,
+      default_time: "08:00",
+      sound_enabled: true,
+      startup_popup: true,
+    },
     pendingUpdate: null,
     currentLunarYear: new Date().getFullYear(),
     background: {
@@ -119,6 +127,14 @@
     topbarVersion: document.getElementById("topbar-version"),
     btnCheckUpdate: document.getElementById("btn-check-update"),
     btnTopbarCheckUpdate: document.getElementById("btn-topbar-check-update"),
+    btnMenuWhatsNew: document.getElementById("btn-menu-whats-new"),
+    btnSettingsWhatsNew: document.getElementById("btn-settings-whats-new"),
+    whatsNewModal: document.getElementById("whats-new-modal"),
+    whatsNewBody: document.getElementById("whats-new-body"),
+    whatsNewFooterVersion: document.getElementById("whats-new-footer-version"),
+    btnCloseWhatsNew: document.getElementById("btn-close-whats-new"),
+    btnWhatsNewOk: document.getElementById("btn-whats-new-ok"),
+    btnWhatsNewCheckUpdate: document.getElementById("btn-whats-new-check-update"),
     btnMenuQuit: document.getElementById("btn-menu-quit"),
 
     tabCalendar: document.getElementById("tab-calendar"),
@@ -175,6 +191,15 @@
     colorPicker: document.getElementById("color-picker"),
     noteLunarRecurring: document.getElementById("note-lunar-recurring"),
     notePinned: document.getElementById("note-pinned"),
+    noteReminderEnabled: document.getElementById("note-reminder-enabled"),
+    noteReminderTime: document.getElementById("note-reminder-time"),
+    noteRemindBefore: document.getElementById("note-remind-before"),
+
+    chkRemEnabled: document.getElementById("chk-rem-enabled"),
+    inputRemDefaultTime: document.getElementById("input-rem-default-time"),
+    chkRemSound: document.getElementById("chk-rem-sound"),
+    chkRemStartup: document.getElementById("chk-rem-startup"),
+    btnTestReminder: document.getElementById("btn-test-reminder"),
 
     statTotal: document.getElementById("stat-total"),
     statPinned: document.getElementById("stat-pinned"),
@@ -435,13 +460,46 @@
     if (focusTitle) els.noteTitle.focus();
   }
 
+  function syncNoteReminderInputs() {
+    const enabled = Boolean(els.noteReminderEnabled.checked);
+    els.noteReminderTime.disabled = !enabled;
+    els.noteRemindBefore.disabled = !enabled;
+  }
+
+  function applyReminderSettings(settings) {
+    if (!settings) return;
+    state.reminderSettings = { ...state.reminderSettings, ...settings };
+    els.chkRemEnabled.checked = Boolean(state.reminderSettings.enabled);
+    els.inputRemDefaultTime.value = state.reminderSettings.default_time || "08:00";
+    els.chkRemSound.checked = Boolean(state.reminderSettings.sound_enabled);
+    els.chkRemStartup.checked = Boolean(state.reminderSettings.startup_popup);
+  }
+
+  function formatReminderBadge(note) {
+    if (!note.reminder_enabled) return "";
+    const parts = [];
+    if (note.reminder_time) {
+      parts.push(note.reminder_time);
+    }
+    if (note.remind_before_days > 0) {
+      parts.push(`trước ${note.remind_before_days} ngày`);
+    }
+    const label = parts.length > 0 ? `Nhắc ${parts.join(" · ")}` : "Nhắc trong ngày";
+    return `<span class="meta-pill reminder-pill">${escapeHtml(label)}</span>`;
+  }
+
   function closeNoteForm() {
     state.editingNoteId = null;
+    state.editingNoteIsDone = false;
     els.noteId.value = "";
     els.noteTitle.value = "";
     els.noteContent.value = "";
     els.noteLunarRecurring.checked = false;
     els.notePinned.checked = false;
+    els.noteReminderEnabled.checked = true;
+    els.noteReminderTime.value = "";
+    els.noteRemindBefore.value = "0";
+    syncNoteReminderInputs();
     setFormColor("blue");
     els.formModeTitle.textContent = "Thêm ghi chú mới";
     els.noteForm.classList.add("hidden");
@@ -450,11 +508,16 @@
 
   function startEditNote(note) {
     state.editingNoteId = note.id;
+    state.editingNoteIsDone = Boolean(note.is_done);
     els.noteId.value = String(note.id);
     els.noteTitle.value = note.title;
     els.noteContent.value = note.content;
     els.noteLunarRecurring.checked = Boolean(note.is_lunar_recurring);
     els.notePinned.checked = Boolean(note.is_pinned);
+    els.noteReminderEnabled.checked = note.reminder_enabled !== false;
+    els.noteReminderTime.value = note.reminder_time || "";
+    els.noteRemindBefore.value = String(note.remind_before_days || 0);
+    syncNoteReminderInputs();
     setFormColor(note.color_tag);
     els.formModeTitle.textContent = `Chỉnh sửa ghi chú`;
     openNoteForm(true);
@@ -690,17 +753,21 @@
     for (const note of notes) {
       const card = document.createElement("div");
       card.className = "note-item";
+      if (note.is_done) card.classList.add("is-done");
       card.dataset.color = note.color_tag;
 
       const lunarTag = note.is_lunar_recurring
         ? `<span class="meta-pill">Lặp ÂL ${note.lunar_day}/${note.lunar_month}${note.is_leap_month ? "N" : ""}</span>`
         : "";
       const pinTag = note.is_pinned ? `<span class="meta-pill">Đã ghim</span>` : "";
+      const doneTag = note.is_done ? `<span class="meta-pill done-pill">Đã xong</span>` : "";
+      const reminderTag = note.is_done ? "" : formatReminderBadge(note);
 
       card.innerHTML = `
         <div class="note-item-top">
           <div class="note-item-title">${escapeHtml(note.title)}</div>
           <div class="note-item-actions">
+            <button class="icon-action btn-done-toggle ${note.is_done ? "active" : ""}" type="button" title="${note.is_done ? "Đánh dấu chưa xong" : "Đánh dấu đã xong"}">${ICONS.check}</button>
             <button class="icon-action btn-pin" type="button" title="${note.is_pinned ? "Bỏ ghim" : "Ghim"}">${ICONS.pin}</button>
             <button class="icon-action btn-edit" type="button" title="Chỉnh sửa">${ICONS.edit}</button>
             <button class="icon-action btn-delete" type="button" title="Xóa">${ICONS.trash}</button>
@@ -709,10 +776,18 @@
         ${note.content ? `<div class="note-item-content">${escapeHtml(note.content)}</div>` : ""}
         <div class="note-item-meta">
           <span class="meta-pill">${escapeHtml(COLOR_LABELS[note.color_tag] || note.color_tag)}</span>
+          ${doneTag}
+          ${reminderTag}
           ${pinTag}
           ${lunarTag}
         </div>
       `;
+
+      card.querySelector(".btn-done-toggle").addEventListener("click", async () => {
+        await invoke("toggle_done_note", { id: note.id });
+        await reloadAll();
+        showToast(note.is_done ? "Đã mở lại ghi chú" : "Đã đánh dấu hoàn thành");
+      });
 
       card.querySelector(".btn-pin").addEventListener("click", async () => {
         await invoke("toggle_pin_note", { id: note.id });
@@ -757,6 +832,7 @@
     for (const note of notes) {
       const card = document.createElement("article");
       card.className = "archive-card";
+      if (note.is_done) card.classList.add("is-done");
       card.dataset.color = note.color_tag;
 
       const lunarInfo =
@@ -768,6 +844,7 @@
         <div class="note-item-top">
           <div class="note-item-title">${escapeHtml(note.title)}</div>
           <div class="note-item-actions">
+            <button class="icon-action btn-done-toggle ${note.is_done ? "active" : ""}" type="button" title="${note.is_done ? "Mở lại" : "Đã xong"}">${ICONS.check}</button>
             <button class="icon-action btn-pin" type="button" title="Ghim / Bỏ ghim">${ICONS.pin}</button>
             <button class="icon-action btn-delete" type="button" title="Xóa">${ICONS.trash}</button>
           </div>
@@ -775,6 +852,7 @@
         ${note.content ? `<div class="note-item-content">${escapeHtml(note.content)}</div>` : ""}
         <div class="note-item-meta">
           <span class="meta-pill">${escapeHtml(COLOR_LABELS[note.color_tag] || note.color_tag)}</span>
+          ${note.is_done ? `<span class="meta-pill done-pill">Đã xong</span>` : formatReminderBadge(note)}
           ${note.is_pinned ? `<span class="meta-pill">Đã ghim</span>` : ""}
           ${note.is_lunar_recurring ? `<span class="meta-pill">Lặp Âm lịch</span>` : ""}
         </div>
@@ -783,6 +861,11 @@
           <button class="btn-link btn-jump" type="button">Mở trên lịch →</button>
         </div>
       `;
+
+      card.querySelector(".btn-done-toggle").addEventListener("click", async () => {
+        await invoke("toggle_done_note", { id: note.id });
+        await reloadAll();
+      });
 
       card.querySelector(".btn-jump").addEventListener("click", async () => {
         const [y, m] = note.solar_date.split("-").map(Number);
@@ -1085,6 +1168,121 @@
     els.btnCheckUpdate.addEventListener("click", runManualUpdateCheck);
     els.btnTopbarCheckUpdate.addEventListener("click", runManualUpdateCheck);
 
+    // What's New / Changelog Modal
+    let cachedChangelogHtml = null;
+
+    function formatInlineMd(raw) {
+      let safe = escapeHtml(raw);
+      safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+      safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      safe = safe.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      return safe;
+    }
+
+    function renderChangelogMarkdown(md) {
+      const lines = String(md || "").split(/\r?\n/);
+      const releases = [];
+      let current = null;
+      let currentSection = null;
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed === "---" || trimmed.startsWith("# ")) continue;
+
+        const h2 = trimmed.match(/^##\s+\[([^\]]+)\]\s*(?:-\s*(.*))?$/);
+        if (h2) {
+          current = { version: h2[1], meta: (h2[2] || "").trim(), sections: [] };
+          currentSection = null;
+          releases.push(current);
+          continue;
+        }
+        if (!current) continue;
+
+        const h3 = trimmed.match(/^###\s+(.*)$/);
+        if (h3) {
+          currentSection = { title: h3[1].trim(), items: [] };
+          current.sections.push(currentSection);
+          continue;
+        }
+
+        const bullet = trimmed.match(/^-\s+(.*)$/);
+        if (bullet) {
+          if (!currentSection) {
+            currentSection = { title: "", items: [] };
+            current.sections.push(currentSection);
+          }
+          currentSection.items.push(bullet[1]);
+        }
+      }
+
+      if (releases.length === 0) {
+        return `<div class="empty-state">Chưa có nội dung nhật ký cập nhật.</div>`;
+      }
+
+      return releases
+        .map((rel, idx) => {
+          const isLatest = idx === 0;
+          const dateText = rel.meta.replace(/\*.*?\*/g, "").trim();
+          const sectionsHtml = rel.sections
+            .map((sec) => {
+              const titleHtml = sec.title
+                ? `<div class="wn-section-title">${formatInlineMd(sec.title)}</div>`
+                : "";
+              const itemsHtml = sec.items
+                .map((it) => `<li>${formatInlineMd(it)}</li>`)
+                .join("");
+              return `${titleHtml}<ul class="wn-list">${itemsHtml}</ul>`;
+            })
+            .join("");
+
+          return `
+            <article class="wn-release ${isLatest ? "latest" : ""}">
+              <div class="wn-release-head">
+                <div class="wn-ver-group">
+                  <span class="wn-ver-tag">${escapeHtml(rel.version)}</span>
+                  ${isLatest ? `<span class="wn-latest-tag">Mới nhất</span>` : ""}
+                </div>
+                ${dateText ? `<span class="wn-date">${escapeHtml(dateText)}</span>` : ""}
+              </div>
+              ${sectionsHtml}
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    async function openWhatsNewModal() {
+      closeMoreMenu();
+      if (!cachedChangelogHtml) {
+        try {
+          const md = await invoke("get_changelog");
+          cachedChangelogHtml = renderChangelogMarkdown(md);
+        } catch (err) {
+          cachedChangelogHtml = `<div class="empty-state">Không tải được nhật ký cập nhật: ${escapeHtml(err)}</div>`;
+        }
+      }
+      els.whatsNewBody.innerHTML = cachedChangelogHtml;
+      els.whatsNewModal.classList.remove("hidden");
+      try {
+        await invoke("mark_whats_new_seen");
+      } catch (_) {}
+    }
+
+    const closeWhatsNewModal = () => els.whatsNewModal.classList.add("hidden");
+
+    els.topbarVersion.addEventListener("click", openWhatsNewModal);
+    els.btnMenuWhatsNew.addEventListener("click", openWhatsNewModal);
+    els.btnSettingsWhatsNew.addEventListener("click", openWhatsNewModal);
+    els.btnCloseWhatsNew.addEventListener("click", closeWhatsNewModal);
+    els.btnWhatsNewOk.addEventListener("click", closeWhatsNewModal);
+    els.whatsNewModal.addEventListener("click", (e) => {
+      if (e.target === els.whatsNewModal) closeWhatsNewModal();
+    });
+    els.btnWhatsNewCheckUpdate.addEventListener("click", async () => {
+      closeWhatsNewModal();
+      await runManualUpdateCheck();
+    });
+
     els.btnMenuQuit.addEventListener("click", async () => {
       closeMoreMenu();
       await invoke("quit_app");
@@ -1185,6 +1383,37 @@
       btn.addEventListener("click", () => setFormColor(btn.dataset.color));
     });
 
+    els.noteReminderEnabled.addEventListener("change", syncNoteReminderInputs);
+
+    async function persistReminderSettings() {
+      try {
+        const saved = await invoke("save_reminder_settings", {
+          settings: {
+            enabled: els.chkRemEnabled.checked,
+            default_time: els.inputRemDefaultTime.value || "08:00",
+            sound_enabled: els.chkRemSound.checked,
+            startup_popup: els.chkRemStartup.checked,
+          },
+        });
+        applyReminderSettings(saved);
+        showToast("Đã lưu cài đặt nhắc nhở");
+      } catch (err) {
+        showToast(`Lỗi lưu cài đặt nhắc nhở: ${err}`);
+      }
+    }
+
+    [els.chkRemEnabled, els.inputRemDefaultTime, els.chkRemSound, els.chkRemStartup].forEach(
+      (el) => el.addEventListener("change", persistReminderSettings)
+    );
+
+    els.btnTestReminder.addEventListener("click", async () => {
+      try {
+        await invoke("test_reminder_popup");
+      } catch (err) {
+        showToast(`Không thể mở thông báo thử nghiệm: ${err}`);
+      }
+    });
+
     els.noteForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const title = els.noteTitle.value.trim();
@@ -1193,6 +1422,10 @@
         els.noteTitle.focus();
         return;
       }
+
+      const reminderEnabled = els.noteReminderEnabled.checked;
+      const reminderTime = reminderEnabled && els.noteReminderTime.value ? els.noteReminderTime.value : null;
+      const remindBeforeDays = reminderEnabled ? parseInt(els.noteRemindBefore.value, 10) || 0 : 0;
 
       try {
         if (state.editingNoteId !== null) {
@@ -1205,6 +1438,10 @@
               is_lunar_recurring: els.noteLunarRecurring.checked,
               color_tag: state.selectedColor,
               is_pinned: els.notePinned.checked,
+              reminder_enabled: reminderEnabled,
+              reminder_time: reminderTime,
+              remind_before_days: remindBeforeDays,
+              is_done: state.editingNoteIsDone,
             },
           });
           showToast("Đã cập nhật ghi chú");
@@ -1217,6 +1454,9 @@
               is_lunar_recurring: els.noteLunarRecurring.checked,
               color_tag: state.selectedColor,
               is_pinned: els.notePinned.checked,
+              reminder_enabled: reminderEnabled,
+              reminder_time: reminderTime,
+              remind_before_days: remindBeforeDays,
             },
           });
           showToast("Đã lưu ghi chú mới");
@@ -1306,6 +1546,7 @@
         closeMoreMenu();
         closeBgModal();
         closeUpdateModal();
+        closeWhatsNewModal();
         if (!els.noteForm.classList.contains("hidden")) {
           closeNoteForm();
         }
@@ -1373,6 +1614,20 @@
           }
           await reloadAll();
         });
+        await listen("focus-date", async (event) => {
+          const targetDate = String(event.payload || "");
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return;
+          const [y, m] = targetDate.split("-").map(Number);
+          state.viewYear = y;
+          state.viewMonth = m;
+          state.selectedDate = targetDate;
+          switchView("calendar");
+          await loadMonthGrid();
+          await loadDayDetails(targetDate);
+        });
+        await listen("notes-updated", async () => {
+          await reloadAll();
+        });
       }
 
       const info = await invoke("get_app_info");
@@ -1384,6 +1639,7 @@
       els.statDbPath.textContent = info.db_path;
       els.topbarVersion.textContent = `v${info.app_version}`;
       els.appVersionText.textContent = `Phiên bản hiện tại: v${info.app_version} · Nguồn cập nhật: ${info.github_repo}`;
+      els.whatsNewFooterVersion.textContent = `Đang chạy phiên bản v${info.app_version}`;
       applyTheme(info.theme);
       applyDesktopState(info.desktop);
       if (info.background) {
@@ -1391,8 +1647,16 @@
         renderZodiacBackground();
       }
       applyHolidaySyncStatus(info.holiday_sync);
+      if (info.reminder_settings) {
+        applyReminderSettings(info.reminder_settings);
+      }
 
       await reloadAll();
+
+      // Tự mở hộp thoại "Có gì mới" đúng 1 lần khi người dùng vừa nâng cấp lên phiên bản mới (chỉ ở chế độ cửa sổ)
+      if (info.show_whats_new && info.desktop?.mode !== "desktop") {
+        els.topbarVersion.click();
+      }
     } finally {
       // Ép trình duyệt chốt layout hoàn toàn rồi mới cho Rust hiện cửa sổ và fade-in êm ái
       void document.body.offsetHeight;

@@ -1622,6 +1622,131 @@ body.has-zodiac-bg[data-mode="window"] .month-holidays-card {
   width: min(480px, 100%);
 }
 
+.modal-card-lg {
+  width: min(680px, 96vw);
+  max-height: 84vh;
+}
+
+.version-pill-btn {
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.version-pill-btn:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.app-version-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.whats-new-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+  min-height: 160px;
+}
+
+.wn-release {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wn-release.latest {
+  border-color: rgba(37, 99, 235, 0.38);
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.05) 0%, var(--surface-alt) 100%);
+}
+
+.wn-release-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wn-ver-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.wn-ver-tag {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.wn-latest-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.wn-date {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.wn-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--primary);
+  margin-top: 2px;
+}
+
+.wn-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.wn-list li {
+  line-height: 1.48;
+}
+
+.wn-list code {
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.whats-new-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
 .update-release-notes {
   background: var(--surface-alt);
   border: 1px solid var(--border);
@@ -1669,6 +1794,103 @@ body.has-zodiac-bg[data-mode="window"] .month-holidays-card {
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.reminder-settings-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.reminder-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.reminder-settings-row strong {
+  font-size: 13px;
+}
+
+.reminder-settings-row .btn {
+  margin-left: auto;
+}
+
+.rem-time-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.reminder-time-input,
+.reminder-before-select {
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.reminder-time-input:disabled,
+.reminder-before-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.note-item.is-done .note-item-title,
+.archive-card.is-done .note-item-title {
+  text-decoration: line-through;
+  opacity: 0.62;
+}
+
+.note-item.is-done .note-item-content,
+.archive-card.is-done .note-item-content {
+  opacity: 0.58;
+}
+
+.meta-pill.reminder-pill {
+  background: rgba(217, 119, 6, 0.13);
+  color: #b45309;
+}
+
+body[data-theme="dark"] .meta-pill.reminder-pill {
+  background: rgba(245, 158, 11, 0.20);
+  color: #fbbf24;
+}
+
+.meta-pill.done-pill {
+  background: rgba(22, 163, 74, 0.13);
+  color: #15803d;
+}
+
+body[data-theme="dark"] .meta-pill.done-pill {
+  background: rgba(34, 197, 94, 0.20);
+  color: #4ade80;
+}
+
+.icon-action.btn-done-toggle.active {
+  color: var(--tag-green);
+  background: rgba(22, 163, 74, 0.14);
 }
 
 .sync-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

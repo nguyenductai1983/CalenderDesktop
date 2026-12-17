@@ -2,16 +2,30 @@ use crate::db::NoteStore;
 use crate::error::StorageError;
 use calendar_core::models::build_month_grid_with_feed;
 use calendar_core::{
-    convert_solar_to_lunar, normalize_vietnamese, MonthGrid, Note, NoteDraft, NoteFilter,
-    NoteSummary, NoteUpdate, VIETNAM_TIMEZONE,
+    convert_solar_to_lunar, normalize_vietnamese, DueReminder, MonthGrid, Note, NoteDraft,
+    NoteFilter, NoteSummary, NoteUpdate, ReminderSettings, VIETNAM_TIMEZONE,
 };
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{DateTime, Datelike, Duration, Local, NaiveDate};
 use rusqlite::{params, Row};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 fn parse_solar_date(date_str: &str) -> Result<NaiveDate, StorageError> {
     NaiveDate::parse_from_str(date_str, "%Y-%m-%d")
         .map_err(|_| StorageError::InvalidDate(date_str.to_string()))
+}
+
+pub fn normalize_reminder_time(raw: Option<&str>) -> Option<String> {
+    let trimmed = raw?.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let mut parts = trimmed.split(':');
+    let hh = parts.next()?.parse::<u32>().ok()?;
+    let mm = parts.next()?.parse::<u32>().ok()?;
+    if parts.next().is_some() || hh > 23 || mm > 59 {
+        return None;
+    }
+    Some(format!("{hh:02}:{mm:02}"))
 }
 
 fn map_note_row(row: &Row<'_>) -> rusqlite::Result<Note> {
@@ -26,15 +40,21 @@ fn map_note_row(row: &Row<'_>) -> rusqlite::Result<Note> {
         is_leap_month: row.get::<_, i64>(7)? != 0,
         color_tag: row.get(8)?,
         is_pinned: row.get::<_, i64>(9)? != 0,
-        created_at: row.get(10)?,
-        updated_at: row.get(11)?,
+        reminder_enabled: row.get::<_, i64>(10)? != 0,
+        reminder_time: row.get::<_, Option<String>>(11)?,
+        remind_before_days: row.get::<_, u32>(12).unwrap_or(0),
+        is_done: row.get::<_, i64>(13)? != 0,
+        created_at: row.get(14)?,
+        updated_at: row.get(15)?,
     })
 }
 
 const SELECT_NOTE_COLS: &str = "
     id, title, content, solar_date,
     is_lunar_recurring, lunar_day, lunar_month, is_leap_month,
-    color_tag, is_pinned, created_at, updated_at
+    color_tag, is_pinned,
+    reminder_enabled, reminder_time, remind_before_days, is_done,
+    created_at, updated_at
 ";
 
 impl NoteStore {
@@ -52,13 +72,17 @@ impl NoteStore {
             draft.color_tag.trim()
         };
         let search_norm = normalize_vietnamese(&format!("{} {}", title, draft.content));
+        let reminder_time = normalize_reminder_time(draft.reminder_time.as_deref());
+        let remind_before_days = draft.remind_before_days.min(7);
 
         self.conn.execute(
             "INSERT INTO notes (
                 title, content, solar_date,
                 is_lunar_recurring, lunar_day, lunar_month, is_leap_month,
-                color_tag, is_pinned, search_normalized, created_at, updated_at
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                color_tag, is_pinned,
+                reminder_enabled, reminder_time, remind_before_days, is_done,
+                search_normalized, created_at, updated_at
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13, ?14, ?15)",
             params![
                 title,
                 draft.content.trim_end(),
@@ -69,6 +93,9 @@ impl NoteStore {
                 if lunar.is_leap { 1 } else { 0 },
                 color,
                 if draft.is_pinned { 1 } else { 0 },
+                if draft.reminder_enabled { 1 } else { 0 },
+                reminder_time,
+                remind_before_days,
                 search_norm,
                 now,
                 now,
@@ -103,6 +130,8 @@ impl NoteStore {
             update.color_tag.trim()
         };
         let search_norm = normalize_vietnamese(&format!("{} {}", title, update.content));
+        let reminder_time = normalize_reminder_time(update.reminder_time.as_deref());
+        let remind_before_days = update.remind_before_days.min(7);
 
         let affected = self.conn.execute(
             "UPDATE notes SET
@@ -115,9 +144,13 @@ impl NoteStore {
                 is_leap_month = ?7,
                 color_tag = ?8,
                 is_pinned = ?9,
-                search_normalized = ?10,
-                updated_at = ?11
-             WHERE id = ?12",
+                reminder_enabled = ?10,
+                reminder_time = ?11,
+                remind_before_days = ?12,
+                is_done = ?13,
+                search_normalized = ?14,
+                updated_at = ?15
+             WHERE id = ?16",
             params![
                 title,
                 update.content.trim_end(),
@@ -128,6 +161,10 @@ impl NoteStore {
                 if lunar.is_leap { 1 } else { 0 },
                 color,
                 if update.is_pinned { 1 } else { 0 },
+                if update.reminder_enabled { 1 } else { 0 },
+                reminder_time,
+                remind_before_days,
+                if update.is_done { 1 } else { 0 },
                 search_norm,
                 now,
                 update.id,
@@ -137,6 +174,13 @@ impl NoteStore {
         if affected == 0 {
             return Err(StorageError::NotFound(update.id));
         }
+
+        // Xóa trạng thái dismissed/snoozed của ngày hôm nay nếu người dùng vừa chỉnh sửa lịch nhắc
+        let today_str = Local::now().date_naive().format("%Y-%m-%d").to_string();
+        let _ = self.conn.execute(
+            "DELETE FROM reminder_logs WHERE note_id = ?1 AND occurrence_date = ?2 AND status IN ('dismissed', 'snoozed')",
+            params![update.id, today_str],
+        );
 
         self.get_note(update.id)
     }
@@ -161,6 +205,277 @@ impl NoteStore {
             return Err(StorageError::NotFound(id));
         }
         self.get_note(id)
+    }
+
+    pub fn toggle_done(&self, id: i64) -> Result<Note, StorageError> {
+        let now = Local::now().to_rfc3339();
+        let affected = self.conn.execute(
+            "UPDATE notes SET is_done = CASE WHEN is_done = 0 THEN 1 ELSE 0 END, updated_at = ?1 WHERE id = ?2",
+            params![now, id],
+        )?;
+        if affected == 0 {
+            return Err(StorageError::NotFound(id));
+        }
+        self.get_note(id)
+    }
+
+    pub fn get_reminder_settings(&self) -> ReminderSettings {
+        let defaults = ReminderSettings::default();
+        let enabled = self
+            .get_setting("reminder_global_enabled")
+            .ok()
+            .flatten()
+            .map(|v| v != "false")
+            .unwrap_or(defaults.enabled);
+        let default_time = self
+            .get_setting("reminder_default_time")
+            .ok()
+            .flatten()
+            .and_then(|v| normalize_reminder_time(Some(&v)))
+            .unwrap_or(defaults.default_time);
+        let sound_enabled = self
+            .get_setting("reminder_sound")
+            .ok()
+            .flatten()
+            .map(|v| v != "false")
+            .unwrap_or(defaults.sound_enabled);
+        let startup_popup = self
+            .get_setting("reminder_on_startup")
+            .ok()
+            .flatten()
+            .map(|v| v != "false")
+            .unwrap_or(defaults.startup_popup);
+
+        ReminderSettings {
+            enabled,
+            default_time,
+            sound_enabled,
+            startup_popup,
+        }
+    }
+
+    pub fn save_reminder_settings(
+        &self,
+        settings: &ReminderSettings,
+    ) -> Result<ReminderSettings, StorageError> {
+        let clean_time =
+            normalize_reminder_time(Some(&settings.default_time)).unwrap_or_else(|| "08:00".into());
+        self.set_setting(
+            "reminder_global_enabled",
+            if settings.enabled { "true" } else { "false" },
+        )?;
+        self.set_setting("reminder_default_time", &clean_time)?;
+        self.set_setting(
+            "reminder_sound",
+            if settings.sound_enabled { "true" } else { "false" },
+        )?;
+        self.set_setting(
+            "reminder_on_startup",
+            if settings.startup_popup { "true" } else { "false" },
+        )?;
+        Ok(self.get_reminder_settings())
+    }
+
+    fn get_reminder_log(
+        &self,
+        note_id: i64,
+        date_key: &str,
+    ) -> Result<Option<(String, Option<String>)>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT status, snooze_until FROM reminder_logs WHERE note_id = ?1 AND occurrence_date = ?2",
+        )?;
+        let mut rows = stmt.query_map(params![note_id, date_key], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+        })?;
+        match rows.next() {
+            Some(r) => Ok(Some(r?)),
+            None => Ok(None),
+        }
+    }
+
+    fn upsert_reminder_log(
+        &self,
+        note_id: i64,
+        date_key: &str,
+        status: &str,
+        snooze_until: Option<&str>,
+    ) -> Result<(), StorageError> {
+        let now = Local::now().to_rfc3339();
+        self.conn.execute(
+            "INSERT INTO reminder_logs (note_id, occurrence_date, status, snooze_until, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(note_id, occurrence_date) DO UPDATE SET
+                status = excluded.status,
+                snooze_until = excluded.snooze_until,
+                updated_at = excluded.updated_at",
+            params![note_id, date_key, status, snooze_until, now],
+        )?;
+        Ok(())
+    }
+
+    /// Đóng nhắc nhở cho ngày hôm nay (không làm phiền lại trong ngày hôm nay)
+    pub fn dismiss_reminder_for_day(
+        &self,
+        note_id: i64,
+        today: NaiveDate,
+    ) -> Result<(), StorageError> {
+        let day_key = today.format("%Y-%m-%d").to_string();
+        self.upsert_reminder_log(note_id, &day_key, "dismissed", None)
+    }
+
+    /// Hoãn nhắc nhở thêm `minutes` phút tính từ `now`
+    pub fn snooze_reminder(
+        &self,
+        note_id: i64,
+        now: DateTime<Local>,
+        minutes: i64,
+    ) -> Result<(), StorageError> {
+        let clamped = minutes.clamp(1, 24 * 60);
+        let until = (now + Duration::minutes(clamped)).to_rfc3339();
+        let day_key = now.date_naive().format("%Y-%m-%d").to_string();
+        self.upsert_reminder_log(note_id, &day_key, "snoozed", Some(&until))
+    }
+
+    /// Đánh dấu hoàn thành từ Popup nhắc nhở:
+    /// - Ghi chú Dương lịch 1 lần: đặt `notes.is_done = 1`
+    /// - Ghi chú lặp Âm lịch hằng năm: ghi nhận `done` cho kỳ `occurrence_date` năm nay để sang năm vẫn nhắc lại
+    pub fn complete_reminder(
+        &self,
+        note_id: i64,
+        occurrence_date: &str,
+    ) -> Result<Note, StorageError> {
+        let note = self.get_note(note_id)?;
+        if note.is_lunar_recurring {
+            self.upsert_reminder_log(note_id, occurrence_date, "done", None)?;
+            let today_str = Local::now().date_naive().format("%Y-%m-%d").to_string();
+            if today_str != occurrence_date {
+                self.upsert_reminder_log(note_id, &today_str, "dismissed", None)?;
+            }
+            Ok(note)
+        } else {
+            let now = Local::now().to_rfc3339();
+            self.conn.execute(
+                "UPDATE notes SET is_done = 1, updated_at = ?1 WHERE id = ?2",
+                params![now, note_id],
+            )?;
+            self.upsert_reminder_log(note_id, occurrence_date, "done", None)?;
+            self.get_note(note_id)
+        }
+    }
+
+    /// Quét toàn bộ ghi chú đến hạn nhắc nhở tại thời điểm `now` (hỗ trợ Dương lịch, lặp Âm lịch & nhắc trước 0..7 ngày).
+    /// Khi `startup_bypass_time = true` (lúc vừa mở máy & bật `startup_popup`), các ghi chú hôm nay không đặt giờ riêng sẽ nhắc ngay.
+    pub fn due_reminders(
+        &self,
+        now: DateTime<Local>,
+        startup_bypass_time: bool,
+    ) -> Result<Vec<DueReminder>, StorageError> {
+        let settings = self.get_reminder_settings();
+        if !settings.enabled {
+            return Ok(Vec::new());
+        }
+
+        let today = now.date_naive();
+        let today_str = today.format("%Y-%m-%d").to_string();
+        let now_hm = now.format("%H:%M").to_string();
+
+        let mut seen_note_ids: HashSet<i64> = HashSet::new();
+        let mut due_list: Vec<DueReminder> = Vec::new();
+
+        for offset in 0..=7u32 {
+            let target_date = today + Duration::days(offset as i64);
+            let occ_str = target_date.format("%Y-%m-%d").to_string();
+            let notes = self.notes_for_date(&occ_str)?;
+            if notes.is_empty() {
+                continue;
+            }
+            let lunar = convert_solar_to_lunar(
+                target_date.day(),
+                target_date.month(),
+                target_date.year(),
+                VIETNAM_TIMEZONE,
+            );
+            let lunar_label = lunar.short_label();
+
+            for note in notes {
+                if !note.reminder_enabled || note.is_done {
+                    continue;
+                }
+                if offset > note.remind_before_days {
+                    continue;
+                }
+                if seen_note_ids.contains(&note.id) {
+                    continue;
+                }
+
+                // Kiểm tra đã hoàn thành kỳ sự kiện này chưa (quan trọng với ghi chú lặp Âm lịch)
+                if let Some((occ_status, _)) = self.get_reminder_log(note.id, &occ_str)? {
+                    if occ_status == "done" {
+                        seen_note_ids.insert(note.id);
+                        continue;
+                    }
+                }
+
+                // Kiểm tra trạng thái của ngày hôm nay (dismissed / snoozed)
+                let today_log = self.get_reminder_log(note.id, &today_str)?;
+                let mut snooze_expired = false;
+                if let Some((status, snooze_until)) = today_log {
+                    if status == "dismissed" || status == "done" {
+                        seen_note_ids.insert(note.id);
+                        continue;
+                    }
+                    if status == "snoozed" {
+                        if let Some(until_str) = snooze_until {
+                            if let Ok(until_dt) = DateTime::parse_from_rfc3339(&until_str) {
+                                if now < until_dt.with_timezone(&Local) {
+                                    seen_note_ids.insert(note.id);
+                                    continue;
+                                } else {
+                                    snooze_expired = true;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                let effective_time = note
+                    .reminder_time
+                    .clone()
+                    .unwrap_or_else(|| settings.default_time.clone());
+
+                let should_trigger = if snooze_expired {
+                    true
+                } else if offset == 0
+                    && startup_bypass_time
+                    && settings.startup_popup
+                    && note.reminder_time.is_none()
+                {
+                    true
+                } else {
+                    now_hm >= effective_time
+                };
+
+                if should_trigger {
+                    seen_note_ids.insert(note.id);
+                    due_list.push(DueReminder {
+                        note,
+                        occurrence_date: occ_str.clone(),
+                        days_until: offset,
+                        lunar_label: lunar_label.clone(),
+                        effective_time,
+                    });
+                }
+            }
+        }
+
+        due_list.sort_by(|a, b| {
+            a.days_until
+                .cmp(&b.days_until)
+                .then_with(|| a.effective_time.cmp(&b.effective_time))
+                .then_with(|| b.note.is_pinned.cmp(&a.note.is_pinned))
+        });
+
+        Ok(due_list)
     }
 
     pub fn notes_for_date(&self, solar_date: &str) -> Result<Vec<Note>, StorageError> {
@@ -390,11 +705,15 @@ mod tests {
                 is_lunar_recurring: false,
                 color_tag: "blue".into(),
                 is_pinned: true,
+                reminder_enabled: true,
+                reminder_time: Some("09:00".into()),
+                remind_before_days: 0,
             })
             .unwrap();
 
         assert_eq!(created.title, "Họp giao ban đầu tuần");
         assert!(created.is_pinned);
+        assert_eq!(created.reminder_time.as_deref(), Some("09:00"));
 
         let found = store
             .search_notes(&NoteFilter {
@@ -414,10 +733,16 @@ mod tests {
                 is_lunar_recurring: false,
                 color_tag: "red".into(),
                 is_pinned: false,
+                reminder_enabled: true,
+                reminder_time: Some("14:30".into()),
+                remind_before_days: 1,
+                is_done: false,
             })
             .unwrap();
         assert_eq!(updated.color_tag, "red");
         assert!(!updated.is_pinned);
+        assert_eq!(updated.reminder_time.as_deref(), Some("14:30"));
+        assert_eq!(updated.remind_before_days, 1);
 
         store.delete_note(created.id).unwrap();
         assert!(store.notes_for_date("2026-12-16").unwrap().is_empty());
@@ -434,6 +759,9 @@ mod tests {
                 is_lunar_recurring: true,
                 color_tag: "amber".into(),
                 is_pinned: true,
+                reminder_enabled: true,
+                reminder_time: None,
+                remind_before_days: 1,
             })
             .unwrap();
 
@@ -450,5 +778,162 @@ mod tests {
             .unwrap();
         assert_eq!(tet_day.note_count, 1);
         assert_eq!(tet_day.note_colors, vec!["amber"]);
+    }
+
+    #[test]
+    fn test_due_reminders_time_early_snooze_and_done() {
+        use chrono::TimeZone;
+
+        let store = NoteStore::open_in_memory().unwrap();
+        let note_timed = store
+            .create_note(&NoteDraft {
+                title: "Họp phòng kỹ thuật".into(),
+                content: "Mang tài liệu kiến trúc".into(),
+                solar_date: "2026-12-17".into(),
+                is_lunar_recurring: false,
+                color_tag: "purple".into(),
+                is_pinned: false,
+                reminder_enabled: true,
+                reminder_time: Some("09:30".into()),
+                remind_before_days: 0,
+            })
+            .unwrap();
+
+        let note_early = store
+            .create_note(&NoteDraft {
+                title: "Ký hợp đồng năm mới".into(),
+                content: "Chuẩn bị hồ sơ".into(),
+                solar_date: "2026-12-18".into(),
+                is_lunar_recurring: false,
+                color_tag: "red".into(),
+                is_pinned: true,
+                reminder_enabled: true,
+                reminder_time: None,
+                remind_before_days: 1,
+            })
+            .unwrap();
+
+        // Lúc 08:30 ngày 17/12: note_early (nhắc trước 1 ngày, giờ mặc định 08:00) đến hạn; note_timed (09:30) chưa đến hạn
+        let dt_0830 = Local
+            .with_ymd_and_hms(2026, 12, 17, 8, 30, 0)
+            .single()
+            .unwrap();
+        let due1 = store.due_reminders(dt_0830, false).unwrap();
+        assert_eq!(due1.len(), 1);
+        assert_eq!(due1[0].note.id, note_early.id);
+        assert_eq!(due1[0].days_until, 1);
+
+        // Lúc 09:30: cả 2 ghi chú cùng đến hạn
+        let dt_0930 = Local
+            .with_ymd_and_hms(2026, 12, 17, 9, 30, 0)
+            .single()
+            .unwrap();
+        let due2 = store.due_reminders(dt_0930, false).unwrap();
+        assert_eq!(due2.len(), 2);
+
+        // Hoãn note_timed 15 phút -> 09:40 chưa nhắc lại, 09:46 nhắc lại
+        store.snooze_reminder(note_timed.id, dt_0930, 15).unwrap();
+        let dt_0940 = Local
+            .with_ymd_and_hms(2026, 12, 17, 9, 40, 0)
+            .single()
+            .unwrap();
+        assert!(!store
+            .due_reminders(dt_0940, false)
+            .unwrap()
+            .iter()
+            .any(|d| d.note.id == note_timed.id));
+
+        let dt_0946 = Local
+            .with_ymd_and_hms(2026, 12, 17, 9, 46, 0)
+            .single()
+            .unwrap();
+        assert!(store
+            .due_reminders(dt_0946, false)
+            .unwrap()
+            .iter()
+            .any(|d| d.note.id == note_timed.id));
+
+        // Đánh dấu hoàn thành note_timed -> ngừng nhắc
+        store.complete_reminder(note_timed.id, "2026-12-17").unwrap();
+        assert!(!store
+            .due_reminders(dt_0946, false)
+            .unwrap()
+            .iter()
+            .any(|d| d.note.id == note_timed.id));
+
+        // Đóng hôm nay cho note_early -> hết nhắc trong ngày 17, nhưng sang ngày 18 (đúng ngày) vẫn nhắc lại
+        store
+            .dismiss_reminder_for_day(note_early.id, dt_0946.date_naive())
+            .unwrap();
+        assert!(store.due_reminders(dt_0946, false).unwrap().is_empty());
+
+        let dt_next_day = Local
+            .with_ymd_and_hms(2026, 12, 18, 8, 5, 0)
+            .single()
+            .unwrap();
+        let due_next = store.due_reminders(dt_next_day, false).unwrap();
+        assert_eq!(due_next.len(), 1);
+        assert_eq!(due_next[0].note.id, note_early.id);
+        assert_eq!(due_next[0].days_until, 0);
+    }
+
+    #[test]
+    fn test_legacy_db_migration_and_lunar_done_per_year() {
+        use chrono::TimeZone;
+
+        // Giả lập tệp notes.db bản cũ (chưa có cột reminder_*)
+        let tmp = std::env::temp_dir().join(format!(
+            "calender_desktop_legacy_mig_{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&tmp);
+        {
+            let conn = rusqlite::Connection::open(&tmp).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    content TEXT NOT NULL DEFAULT '',
+                    solar_date TEXT NOT NULL,
+                    is_lunar_recurring INTEGER NOT NULL DEFAULT 0,
+                    lunar_day INTEGER,
+                    lunar_month INTEGER,
+                    is_leap_month INTEGER NOT NULL DEFAULT 0,
+                    color_tag TEXT NOT NULL DEFAULT 'blue',
+                    is_pinned INTEGER NOT NULL DEFAULT 0,
+                    search_normalized TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                INSERT INTO notes (title, content, solar_date, is_lunar_recurring, lunar_day, lunar_month, is_leap_month, color_tag, is_pinned, search_normalized, created_at, updated_at)
+                VALUES ('Giỗ tổ tiên', 'Chuẩn bị lễ', '2025-01-29', 1, 1, 1, 0, 'amber', 1, 'gio to tien', '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z');",
+            )
+            .unwrap();
+        }
+
+        // Mở bằng NoteStore mới -> tự nâng cấp schema không mất dữ liệu cũ
+        let store = NoteStore::open(&tmp).unwrap();
+        let notes = store.notes_for_date("2026-02-17").unwrap();
+        assert_eq!(notes.len(), 1);
+        assert!(notes[0].reminder_enabled);
+        assert!(!notes[0].is_done);
+
+        // Hoàn thành kỳ năm 2026 (2026-02-17) -> năm 2026 ngừng nhắc, năm 2027 (2027-02-06 = Mùng 1 Tết) vẫn tự nhắc lại!
+        store.complete_reminder(notes[0].id, "2026-02-17").unwrap();
+        let dt_2026 = Local
+            .with_ymd_and_hms(2026, 2, 17, 9, 0, 0)
+            .single()
+            .unwrap();
+        assert!(store.due_reminders(dt_2026, false).unwrap().is_empty());
+
+        let dt_2027 = Local
+            .with_ymd_and_hms(2027, 2, 6, 9, 0, 0)
+            .single()
+            .unwrap();
+        let due_2027 = store.due_reminders(dt_2027, false).unwrap();
+        assert_eq!(due_2027.len(), 1);
+        assert_eq!(due_2027[0].occurrence_date, "2027-02-06");
+
+        let _ = std::fs::remove_file(&tmp);
     }
 }

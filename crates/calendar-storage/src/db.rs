@@ -136,6 +136,10 @@ impl NoteStore {
                 is_leap_month INTEGER NOT NULL DEFAULT 0,
                 color_tag TEXT NOT NULL DEFAULT 'blue',
                 is_pinned INTEGER NOT NULL DEFAULT 0,
+                reminder_enabled INTEGER NOT NULL DEFAULT 1,
+                reminder_time TEXT,
+                remind_before_days INTEGER NOT NULL DEFAULT 0,
+                is_done INTEGER NOT NULL DEFAULT 0,
                 search_normalized TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
@@ -147,12 +151,58 @@ impl NoteStore {
             CREATE INDEX IF NOT EXISTS idx_notes_lunar_recurring
                 ON notes (is_lunar_recurring, lunar_month, lunar_day);
 
+            CREATE TABLE IF NOT EXISTS reminder_logs (
+                note_id INTEGER NOT NULL,
+                occurrence_date TEXT NOT NULL,
+                status TEXT NOT NULL,
+                snooze_until TEXT,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (note_id, occurrence_date),
+                FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS app_settings (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
             ",
         )?;
+        self.migrate_notes_reminder_columns()?;
+        Ok(())
+    }
+
+    /// Tự động nâng cấp bảng `notes` cũ (từ phiên bản trước) bằng cách thêm các cột nhắc nhở nếu thiếu
+    fn migrate_notes_reminder_columns(&self) -> Result<(), StorageError> {
+        let mut stmt = self.conn.prepare("PRAGMA table_info(notes)")?;
+        let existing_cols: Vec<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(Result::ok)
+            .collect();
+
+        let migrations = [
+            (
+                "reminder_enabled",
+                "ALTER TABLE notes ADD COLUMN reminder_enabled INTEGER NOT NULL DEFAULT 1",
+            ),
+            (
+                "reminder_time",
+                "ALTER TABLE notes ADD COLUMN reminder_time TEXT",
+            ),
+            (
+                "remind_before_days",
+                "ALTER TABLE notes ADD COLUMN remind_before_days INTEGER NOT NULL DEFAULT 0",
+            ),
+            (
+                "is_done",
+                "ALTER TABLE notes ADD COLUMN is_done INTEGER NOT NULL DEFAULT 0",
+            ),
+        ];
+
+        for (col, sql) in migrations {
+            if !existing_cols.iter().any(|c| c == col) {
+                self.conn.execute(sql, [])?;
+            }
+        }
         Ok(())
     }
 }

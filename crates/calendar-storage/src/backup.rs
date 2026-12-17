@@ -58,8 +58,10 @@ impl NoteStore {
                 "INSERT INTO notes (
                     title, content, solar_date,
                     is_lunar_recurring, lunar_day, lunar_month, is_leap_month,
-                    color_tag, is_pinned, search_normalized, created_at, updated_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                    color_tag, is_pinned,
+                    reminder_enabled, reminder_time, remind_before_days, is_done,
+                    search_normalized, created_at, updated_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
                 params![
                     title,
                     note.content,
@@ -70,6 +72,10 @@ impl NoteStore {
                     if note.is_leap_month { 1 } else { 0 },
                     note.color_tag,
                     if note.is_pinned { 1 } else { 0 },
+                    if note.reminder_enabled { 1 } else { 0 },
+                    note.reminder_time,
+                    note.remind_before_days.min(7),
+                    if note.is_done { 1 } else { 0 },
                     search_norm,
                     note.created_at,
                     note.updated_at,
@@ -99,6 +105,9 @@ mod tests {
                 is_lunar_recurring: false,
                 color_tag: "green".into(),
                 is_pinned: false,
+                reminder_enabled: true,
+                reminder_time: Some("09:30".into()),
+                remind_before_days: 1,
             })
             .unwrap();
 
