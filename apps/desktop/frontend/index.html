@@ -60,7 +60,11 @@
           </div>
           <div class="brand-text">
             <h1 class="brand-title">Lịch Việt</h1>
-            <span id="topbar-version" class="version-pill">v0.2.2</span>
+            <span id="topbar-version" class="version-pill">v0.2.6</span>
+            <button id="btn-update-pill" class="update-pill hidden" type="button" title="Nhấn để xem chi tiết và tải bản cập nhật mới">
+              <span class="update-pill-dot"></span>
+              <span id="update-pill-label">Có bản mới</span>
+            </button>
           </div>
         </div>
 
@@ -83,7 +87,7 @@
           <input
             id="global-search-input"
             type="search"
-            placeholder="Tìm ghi chú... (Ctrl+K)"
+            placeholder="Tìm ghi chú... (Ctrl+F)"
             autocomplete="off"
           />
         </div>
@@ -131,26 +135,6 @@
       </div>
     </header>
 
-    <!-- In-App Update Notification Banner -->
-    <div id="update-banner" class="update-banner hidden" role="alert">
-      <div class="update-banner-text">
-        <span class="update-dot"></span>
-        <strong>Phiên bản mới đã sẵn sàng!</strong>
-        <span id="update-banner-desc">Đã có bản cập nhật mới trên GitHub Releases.</span>
-      </div>
-      <div class="update-banner-actions">
-        <button id="btn-install-update" class="btn btn-xs btn-primary" type="button">
-          Tải &amp; Cài đặt ngay
-        </button>
-        <button id="btn-open-release" class="btn btn-xs btn-soft" type="button">
-          Xem chi tiết
-        </button>
-        <button id="btn-dismiss-update" class="btn btn-xs btn-icon-sm" type="button" title="Ẩn thông báo">
-          <svg class="svg-icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-    </div>
-
     <!-- Main: Calendar View -->
     <main id="view-calendar" class="main-calendar">
       <section class="calendar-panel">
@@ -174,8 +158,8 @@
               <span class="legend-item"><span class="dot dot-holiday"></span>Nghỉ lễ</span>
               <span class="legend-item"><span class="dot dot-note"></span>Ghi chú</span>
             </div>
-            <button id="btn-today" class="btn btn-today" type="button" title="Quay về hôm nay (Phím T)">
-              Hôm nay
+            <button id="btn-today" class="btn btn-today-outline" type="button" title="Quay về ngày hôm nay (Phím T)">
+              Về hôm nay
             </button>
           </div>
         </div>
@@ -201,7 +185,6 @@
             <div class="hero-date-meta">
               <div class="hero-top-line">
                 <span id="detail-weekday" class="detail-weekday">--</span>
-                <span id="detail-today-pill" class="today-pill hidden">Hôm nay</span>
               </div>
               <div id="detail-solar" class="detail-solar-sub">Tháng --, ----</div>
               <div id="detail-lunar-full" class="detail-lunar-full">Âm lịch: --</div>
@@ -312,6 +295,17 @@
               </button>
             </div>
           </form>
+        </div>
+
+        <!-- Collapsible Month Holidays Overview -->
+        <div id="month-holidays-section" class="month-holidays-card">
+          <div class="month-holidays-header">
+            <h3 id="month-holidays-title">Ngày lễ trong tháng <span id="month-holidays-count" class="count-muted">(0)</span></h3>
+            <button id="btn-toggle-month-holidays" class="btn-link almanac-toggle" type="button">
+              Thu gọn ▴
+            </button>
+          </div>
+          <div id="month-holidays-list" class="month-holidays-list"></div>
         </div>
       </aside>
     </main>
@@ -447,12 +441,38 @@
           <input id="input-custom-bg" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden />
 
           <label class="bg-opacity-slider-wrap">
-            <span>Độ đậm nền: <strong id="bg-opacity-val">65%</strong></span>
-            <input id="slider-bg-opacity" type="range" min="15" max="100" value="65" />
+            <span>Độ đậm nền: <strong id="bg-opacity-val">5%</strong></span>
+            <input id="slider-bg-opacity" type="range" min="3" max="100" value="5" />
           </label>
         </div>
 
         <div id="zodiac-grid" class="zodiac-grid"></div>
+      </div>
+    </div>
+
+    <!-- Modal: App Update Details -->
+    <div id="update-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+      <div class="modal-card modal-card-sm">
+        <div class="modal-header">
+          <div>
+            <h2 id="update-modal-title">Cập nhật phiên bản mới</h2>
+            <span id="update-modal-sub" class="modal-sub">Phiên bản mới đã sẵn sàng trên GitHub Releases</span>
+          </div>
+          <button id="btn-close-update-modal" class="btn btn-icon" type="button" title="Đóng" aria-label="Đóng">
+            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div id="update-release-notes" class="update-release-notes"></div>
+
+        <div class="update-modal-actions">
+          <button id="btn-install-update" class="btn btn-primary" type="button">
+            Tải &amp; Cài đặt ngay
+          </button>
+          <button id="btn-open-release" class="btn btn-soft" type="button">
+            Xem trên GitHub
+          </button>
+        </div>
       </div>
     </div>
 

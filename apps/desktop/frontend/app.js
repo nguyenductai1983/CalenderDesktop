@@ -57,7 +57,7 @@
     currentLunarYear: new Date().getFullYear(),
     background: {
       bg_key: "auto",
-      bg_opacity: 0.65,
+      bg_opacity: 0.05,
       custom_data_url: null,
     },
     desktop: {
@@ -106,11 +106,15 @@
     btnClearHolidayCache: document.getElementById("btn-clear-holiday-cache"),
     syncStatusText: document.getElementById("sync-status-text"),
 
-    updateBanner: document.getElementById("update-banner"),
-    updateBannerDesc: document.getElementById("update-banner-desc"),
+    btnUpdatePill: document.getElementById("btn-update-pill"),
+    updatePillLabel: document.getElementById("update-pill-label"),
+    updateModal: document.getElementById("update-modal"),
+    updateModalTitle: document.getElementById("update-modal-title"),
+    updateModalSub: document.getElementById("update-modal-sub"),
+    updateReleaseNotes: document.getElementById("update-release-notes"),
+    btnCloseUpdateModal: document.getElementById("btn-close-update-modal"),
     btnInstallUpdate: document.getElementById("btn-install-update"),
     btnOpenRelease: document.getElementById("btn-open-release"),
-    btnDismissUpdate: document.getElementById("btn-dismiss-update"),
     appVersionText: document.getElementById("app-version-text"),
     topbarVersion: document.getElementById("topbar-version"),
     btnCheckUpdate: document.getElementById("btn-check-update"),
@@ -138,7 +142,6 @@
     detailDayBig: document.getElementById("detail-day-big"),
     detailWeekday: document.getElementById("detail-weekday"),
     detailSolar: document.getElementById("detail-solar"),
-    detailTodayPill: document.getElementById("detail-today-pill"),
     detailLunarFull: document.getElementById("detail-lunar-full"),
     canchiDay: document.getElementById("canchi-day"),
     canchiMonth: document.getElementById("canchi-month"),
@@ -152,6 +155,11 @@
     almanacAvoid: document.getElementById("almanac-avoid"),
     almanacWarnings: document.getElementById("almanac-warnings"),
     detailHolidays: document.getElementById("detail-holidays"),
+
+    monthHolidaysTitle: document.getElementById("month-holidays-title"),
+    monthHolidaysCount: document.getElementById("month-holidays-count"),
+    btnToggleMonthHolidays: document.getElementById("btn-toggle-month-holidays"),
+    monthHolidaysList: document.getElementById("month-holidays-list"),
 
     dayNoteCount: document.getElementById("day-note-count"),
     dayNotesList: document.getElementById("day-notes-list"),
@@ -230,7 +238,7 @@
 
   function renderZodiacBackground() {
     const bg = state.background;
-    const opacity = Math.max(0.15, Math.min(1.0, Number(bg.bg_opacity) || 0.65));
+    const opacity = Math.max(0.03, Math.min(1.0, Number(bg.bg_opacity) || 0.05));
     document.documentElement.style.setProperty("--bg-image-opacity", String(opacity));
     els.sliderBgOpacity.value = String(Math.round(opacity * 100));
     els.bgOpacityVal.textContent = `${Math.round(opacity * 100)}%`;
@@ -304,14 +312,24 @@
     els.btnDesktopTheme.innerHTML = svg;
   }
 
-  function showUpdateBanner(info) {
+  function showUpdateBanner(info, openModalNow = false) {
     if (!info || !info.has_update) return;
     state.pendingUpdate = info;
-    els.updateBannerDesc.textContent = `Phiên bản v${info.latest_version} (đang dùng v${info.current_version})${
-      info.asset_name ? ` · ${info.asset_name}` : ""
+    els.updatePillLabel.textContent = `Có bản mới v${info.latest_version}`;
+    els.btnUpdatePill.classList.remove("hidden");
+
+    els.updateModalTitle.textContent = `Phiên bản mới v${info.latest_version}`;
+    els.updateModalSub.textContent = `Đang dùng v${info.current_version}${
+      info.asset_name ? ` · Tệp cài đặt: ${info.asset_name}` : ""
     }`;
+    els.updateReleaseNotes.textContent =
+      (info.release_notes || "").trim() ||
+      "Bản cập nhật mới đã sẵn sàng trên GitHub Releases. Toàn bộ dữ liệu ghi chú trong notes.db sẽ được giữ nguyên.";
     els.btnInstallUpdate.classList.toggle("hidden", !info.download_url);
-    els.updateBanner.classList.remove("hidden");
+
+    if (openModalNow) {
+      els.updateModal.classList.remove("hidden");
+    }
   }
 
   function applyHolidaySyncStatus(status) {
@@ -402,6 +420,9 @@
 
   function openNoteForm(focusTitle = true) {
     els.noteForm.classList.remove("hidden");
+    // Thu gọn danh sách ngày lễ tháng để dành không gian soạn ghi chú trên màn hình 768p
+    els.monthHolidaysList.classList.add("hidden");
+    els.btnToggleMonthHolidays.textContent = "Mở rộng ▾";
     if (focusTitle) els.noteTitle.focus();
   }
 
@@ -471,10 +492,19 @@
       const hasPublicHoliday = day.holidays.some((h) => h.kind === "public_holiday");
       if (hasPublicHoliday) btn.classList.add("public-holiday");
 
-      const firstHoliday =
-        day.holidays.find((h) => h.kind === "public_holiday")?.name ||
-        day.holidays.find((h) => h.kind === "company")?.name ||
-        (day.holidays.length > 0 ? day.holidays[0].name : "");
+      const primaryHoliday =
+        day.holidays.find((h) => h.kind === "public_holiday") ||
+        day.holidays.find((h) => h.kind === "company") ||
+        (day.holidays.length > 0 ? day.holidays[0] : null);
+
+      const holidayClass =
+        primaryHoliday?.kind === "company"
+          ? "company"
+          : primaryHoliday?.kind === "traditional"
+          ? "traditional"
+          : "";
+
+      const allHolidayNames = day.holidays.map((h) => h.name).join(" • ");
 
       const dotsHtml = day.note_colors
         .map(
@@ -490,19 +520,24 @@
         : "";
 
       btn.innerHTML = `
-        <div>
-          <div class="day-cell-top">
-            <span class="solar-num">${day.solar_day}</span>
-            <span class="lunar-wrap">
-              ${hdDotHtml}
-              <span class="lunar-num ${isSpecialLunar ? "special" : ""}">${escapeHtml(day.lunar_short)}</span>
-            </span>
-          </div>
-          ${firstHoliday ? `<div class="cell-holiday" title="${escapeHtml(firstHoliday)}">${escapeHtml(firstHoliday)}</div>` : ""}
+        <div class="day-cell-center">
+          <span class="solar-num">${day.solar_day}</span>
+          <span class="lunar-wrap">
+            ${hdDotHtml}
+            <span class="lunar-num ${isSpecialLunar ? "special" : ""}">${escapeHtml(day.lunar_short)}</span>
+          </span>
         </div>
-        <div class="day-cell-bottom">
-          <div class="note-dots">${dotsHtml}</div>
-          ${day.note_count > 0 ? `<span class="note-count-tag">${day.note_count}</span>` : ""}
+        <div class="cell-bottom-stack">
+          ${
+            primaryHoliday
+              ? `<div class="cell-holiday-tag ${holidayClass}" title="${escapeHtml(allHolidayNames)}">${escapeHtml(primaryHoliday.name)}</div>`
+              : ""
+          }
+          ${
+            day.note_count > 0
+              ? `<div class="day-cell-bottom"><div class="note-dots">${dotsHtml}</div><span class="note-count-tag">${day.note_count}</span></div>`
+              : ""
+          }
         </div>
       `;
 
@@ -532,6 +567,55 @@
 
       els.calendarGrid.appendChild(btn);
     }
+
+    renderMonthHolidays(grid);
+  }
+
+  function renderMonthHolidays(grid) {
+    const items = [];
+    for (const day of grid.days) {
+      if (!day.is_current_month || !day.holidays || day.holidays.length === 0) continue;
+      for (const h of day.holidays) {
+        items.push({ day, holiday: h });
+      }
+    }
+
+    els.monthHolidaysTitle.innerHTML = `Ngày lễ tháng ${grid.month} <span class="count-muted">(${items.length})</span>`;
+
+    if (items.length === 0) {
+      els.monthHolidaysList.innerHTML = `<div class="sync-status-text">Không có ngày lễ đặc biệt trong tháng ${grid.month}.</div>`;
+      return;
+    }
+
+    els.monthHolidaysList.innerHTML = "";
+    for (const { day, holiday } of items) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "month-holiday-item";
+      row.title = `${formatDisplayDate(day.solar_date)} — ${holiday.name}`;
+      const dateCls =
+        holiday.kind === "public_holiday"
+          ? "public"
+          : holiday.kind === "company"
+          ? "company"
+          : "";
+      const dd = String(day.solar_day).padStart(2, "0");
+      const mm = String(day.solar_month).padStart(2, "0");
+      row.innerHTML = `
+        <span class="month-holiday-date ${dateCls}">${dd}/${mm}</span>
+        <span class="month-holiday-name">${escapeHtml(holiday.name)}</span>
+      `;
+      row.addEventListener("click", async () => {
+        state.selectedDate = day.solar_date;
+        els.calendarGrid.querySelectorAll(".day-cell.selected").forEach((el) =>
+          el.classList.remove("selected")
+        );
+        await loadMonthGrid();
+        closeNoteForm();
+        await loadDayDetails(day.solar_date);
+      });
+      els.monthHolidaysList.appendChild(row);
+    }
   }
 
   async function loadDayDetails(solarDate) {
@@ -544,13 +628,14 @@
     if (!isPubHol && day.weekday_vi === "Thứ Hai") els.detailDayBig.classList.add("monday");
     else if (!isPubHol && day.weekday_vi === "Thứ Bảy") els.detailDayBig.classList.add("saturday");
 
-    els.detailWeekday.textContent = day.weekday_vi;
+    els.detailWeekday.textContent = day.is_today
+      ? `${day.weekday_vi} • HÔM NAY`
+      : day.weekday_vi;
     els.detailWeekday.classList.remove("saturday", "sunday");
     if (day.weekday_vi === "Thứ Bảy") els.detailWeekday.classList.add("saturday");
     else if (day.weekday_vi === "Chủ Nhật" || isPubHol) els.detailWeekday.classList.add("sunday");
 
     els.detailSolar.textContent = `Tháng ${day.solar_month}, ${day.solar_year}`;
-    els.detailTodayPill.classList.toggle("hidden", !day.is_today);
     els.detailLunarFull.textContent = `Âm lịch: ${day.lunar_full}`;
     els.canchiDay.textContent = `Ngày ${day.can_chi_day}`;
     els.canchiMonth.textContent = `Tháng ${day.can_chi_month}`;
@@ -807,7 +892,7 @@
 
     let bgOpacityTimer = null;
     els.sliderBgOpacity.addEventListener("input", () => {
-      const val = Math.max(0.15, Math.min(1.0, Number(els.sliderBgOpacity.value) / 100));
+      const val = Math.max(0.03, Math.min(1.0, Number(els.sliderBgOpacity.value) / 100));
       state.background.bg_opacity = val;
       document.documentElement.style.setProperty("--bg-image-opacity", String(val));
       els.bgOpacityVal.textContent = `${Math.round(val * 100)}%`;
@@ -956,7 +1041,19 @@
       }
     });
 
-    // GitHub Releases Update Checker
+    // GitHub Releases Update Checker & Modal
+    const closeUpdateModal = () => els.updateModal.classList.add("hidden");
+
+    els.btnUpdatePill.addEventListener("click", () => {
+      if (state.pendingUpdate) {
+        els.updateModal.classList.remove("hidden");
+      }
+    });
+    els.btnCloseUpdateModal.addEventListener("click", closeUpdateModal);
+    els.updateModal.addEventListener("click", (e) => {
+      if (e.target === els.updateModal) closeUpdateModal();
+    });
+
     async function runManualUpdateCheck() {
       closeMoreMenu();
       els.btnCheckUpdate.disabled = true;
@@ -965,7 +1062,7 @@
       try {
         const info = await invoke("check_app_update");
         if (info.has_update) {
-          showUpdateBanner(info);
+          showUpdateBanner(info, true);
           showToast(`Đã tìm thấy phiên bản mới v${info.latest_version}!`);
         } else {
           showToast(`Bạn đang dùng phiên bản mới nhất (v${info.current_version}).`);
@@ -997,6 +1094,7 @@
           assetName: upd.asset_name || `LichVietNotes-v${upd.latest_version}.exe`,
         });
         showToast(`Đã tải và mở bộ cài tại: ${savedPath}`);
+        closeUpdateModal();
       } catch (err) {
         showToast(`Lỗi tải bản cập nhật: ${err}`);
       } finally {
@@ -1013,10 +1111,6 @@
       } catch (err) {
         showToast(`Không mở được trình duyệt: ${err}`);
       }
-    });
-
-    els.btnDismissUpdate.addEventListener("click", () => {
-      els.updateBanner.classList.add("hidden");
     });
 
     // Month nav
@@ -1072,6 +1166,11 @@
     els.btnToggleAlmanac.addEventListener("click", () => {
       const isHidden = els.almanacDetails.classList.toggle("hidden");
       els.btnToggleAlmanac.textContent = isHidden ? "Giờ tốt ▾" : "Thu gọn ▴";
+    });
+
+    els.btnToggleMonthHolidays.addEventListener("click", () => {
+      const isHidden = els.monthHolidaysList.classList.toggle("hidden");
+      els.btnToggleMonthHolidays.textContent = isHidden ? "Mở rộng ▾" : "Thu gọn ▴";
     });
 
     els.colorPicker.querySelectorAll(".color-opt").forEach((btn) => {
@@ -1198,14 +1297,16 @@
       if (e.key === "Escape") {
         closeMoreMenu();
         closeBgModal();
+        closeUpdateModal();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "k")) {
         e.preventDefault();
         if (state.desktop.mode === "desktop") {
           els.btnToWindow.click();
         }
         els.globalSearch.focus();
+        els.globalSearch.select();
       } else if (
         e.key.toLowerCase() === "t" &&
         !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)

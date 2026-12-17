@@ -104,8 +104,8 @@ fn read_background_state(store: &NoteStore) -> BackgroundState {
         .ok()
         .flatten()
         .and_then(|v| v.parse::<f64>().ok())
-        .map(|v| v.clamp(0.15, 1.0))
-        .unwrap_or(0.55);
+        .map(|v| v.clamp(0.03, 1.0))
+        .unwrap_or(0.05);
     let custom_data_url = store
         .get_setting("bg_custom_data")
         .ok()
@@ -351,7 +351,7 @@ fn set_background_settings(
     state: State<'_, AppState>,
 ) -> Result<BackgroundState, String> {
     let store = lock_store(&state)?;
-    let clamped = bg_opacity.clamp(0.15, 1.0);
+    let clamped = bg_opacity.clamp(0.03, 1.0);
     store
         .set_setting("bg_key", bg_key.trim())
         .map_err(|e| e.to_string())?;
