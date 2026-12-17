@@ -189,6 +189,23 @@ pub fn open_path_or_url(target: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Khởi chạy bộ cài cập nhật sau độ trễ ~1 giây để ứng dụng hiện tại kịp thoát hoàn toàn,
+/// nhả khóa tệp .exe / SQLite và single-instance trước khi bộ cài ghi đè.
+#[cfg(windows)]
+pub fn launch_installer_after_exit(target: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    Command::new("cmd")
+        .env("LV_UPDATER_TARGET", target)
+        .raw_arg("/C \"ping -n 2 127.0.0.1 >nul & start \"\" \"%LV_UPDATER_TARGET%\"\"")
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("Không thể khởi chạy bộ cài cập nhật trên Windows: {e}"))?;
+    Ok(())
+}
+
 #[cfg(not(windows))]
 pub fn open_path_or_url(target: &str) -> Result<(), String> {
     use std::process::Command;
@@ -197,4 +214,9 @@ pub fn open_path_or_url(target: &str) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("Không thể mở tệp/liên kết: {e}"))?;
     Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn launch_installer_after_exit(target: &str) -> Result<(), String> {
+    open_path_or_url(target)
 }

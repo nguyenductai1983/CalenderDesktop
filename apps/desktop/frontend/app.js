@@ -1100,7 +1100,7 @@
           downloadUrl: upd.download_url,
           assetName: upd.asset_name || `LichVietNotes-v${upd.latest_version}.exe`,
         });
-        showToast(`Đã tải và mở bộ cài tại: ${savedPath}`);
+        showToast(`Đã tải xong (${savedPath}) — đang tự đóng ứng dụng để mở bộ cài đặt...`);
         closeUpdateModal();
       } catch (err) {
         showToast(`Lỗi tải bản cập nhật: ${err}`);

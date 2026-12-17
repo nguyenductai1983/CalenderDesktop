@@ -11,11 +11,17 @@ pub struct NoteStore {
 
 /// Đường dẫn dự phòng trong `%APPDATA%` (chỉ dùng khi thư mục chương trình bị chỉ đọc, ví dụ `C:\Program Files`)
 fn fallback_appdata_db_path() -> Result<PathBuf, StorageError> {
-    let dirs = ProjectDirs::from("com", "Company", "CalenderDesktop")
+    let dirs = ProjectDirs::from("com", "Nguyen Tai", "CalenderDesktop")
         .ok_or(StorageError::DataDirUnavailable)?;
     let data_dir = dirs.data_dir();
     fs::create_dir_all(data_dir)?;
     Ok(data_dir.join("notes.db"))
+}
+
+/// Đường dẫn `%APPDATA%` cũ (`Company`) để tự động di chuyển dữ liệu nếu người dùng nâng cấp từ bản trước
+fn legacy_company_appdata_db_path() -> Option<PathBuf> {
+    let dirs = ProjectDirs::from("com", "Company", "CalenderDesktop")?;
+    Some(dirs.data_dir().join("notes.db"))
 }
 
 /// Kiểm tra có quyền ghi tệp trong thư mục `dir` hay không
@@ -42,7 +48,7 @@ fn is_dir_writable(dir: &Path) -> bool {
 /// 1. Ưu tiên lưu ngay trong thư mục chứa chương trình: `<thư_mục_chương_trình>/data/notes.db`
 ///    (nếu thư mục chương trình chưa có `notes.db` nhưng `%APPDATA%` có bản cũ thì tự copy sang để giữ nguyên ghi chú).
 /// 2. Nếu thư mục chương trình không có quyền ghi (vd cài đặt ở `C:\Program Files`),
-///    tự động dự phòng sang `%APPDATA%\Company\CalenderDesktop\data\notes.db` để không bao giờ lỗi.
+///    tự động dự phòng sang `%APPDATA%\Nguyen Tai\CalenderDesktop\data\notes.db` để không bao giờ lỗi.
 pub fn default_db_path() -> Result<PathBuf, StorageError> {
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
@@ -50,9 +56,16 @@ pub fn default_db_path() -> Result<PathBuf, StorageError> {
             if is_dir_writable(&local_data_dir) {
                 let local_db = local_data_dir.join("notes.db");
                 if !local_db.exists() {
-                    if let Ok(legacy_db) = fallback_appdata_db_path() {
-                        if legacy_db.exists() && legacy_db != local_db {
-                            let _ = fs::copy(&legacy_db, &local_db);
+                    if let Ok(appdata_db) = fallback_appdata_db_path() {
+                        if appdata_db.exists() && appdata_db != local_db {
+                            let _ = fs::copy(&appdata_db, &local_db);
+                        }
+                    }
+                    if !local_db.exists() {
+                        if let Some(legacy_db) = legacy_company_appdata_db_path() {
+                            if legacy_db.exists() && legacy_db != local_db {
+                                let _ = fs::copy(&legacy_db, &local_db);
+                            }
                         }
                     }
                 }
@@ -61,7 +74,15 @@ pub fn default_db_path() -> Result<PathBuf, StorageError> {
         }
     }
 
-    fallback_appdata_db_path()
+    let appdata_db = fallback_appdata_db_path()?;
+    if !appdata_db.exists() {
+        if let Some(legacy_db) = legacy_company_appdata_db_path() {
+            if legacy_db.exists() && legacy_db != appdata_db {
+                let _ = fs::copy(&legacy_db, &appdata_db);
+            }
+        }
+    }
+    Ok(appdata_db)
 }
 
 impl NoteStore {

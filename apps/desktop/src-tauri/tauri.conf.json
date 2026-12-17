@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Lich Viet Notes",
-  "version": "0.3.1",
-  "identifier": "com.company.calenderdesktop",
+  "version": "0.3.2",
+  "identifier": "com.nguyentai.calenderdesktop",
   "build": {
     "frontendDist": "../frontend"
   },
@@ -31,12 +31,19 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Nguyen Tai",
+    "copyright": "Copyright © 2026 Nguyen Tai",
     "targets": ["msi", "nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/icon.ico",
       "icons/icon.png"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installerHooks": "nsis/hooks.nsh"
+      }
+    }
   }
 }

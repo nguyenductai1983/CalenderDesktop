@@ -823,6 +823,7 @@ async fn check_app_update(app: AppHandle) -> Result<updater::UpdateInfo, String>
 async fn download_and_install_update(
     download_url: String,
     asset_name: String,
+    app: AppHandle,
 ) -> Result<String, String> {
     let saved_path = tauri::async_runtime::spawn_blocking(move || {
         updater::download_release_asset(&download_url, &asset_name)
@@ -831,7 +832,19 @@ async fn download_and_install_update(
     .map_err(|e| format!("Lỗi tác vụ tải bản cập nhật: {e}"))??;
 
     let path_str = saved_path.display().to_string();
-    platform::open_path_or_url(&path_str)?;
+    // Khởi chạy bộ cài sau độ trễ ~1s và tự đóng hoàn toàn chương trình hiện tại
+    // để nhả khóa tệp .exe / SQLite / single-instance trước khi cài đè phiên bản mới.
+    platform::launch_installer_after_exit(&path_str)?;
+
+    if let Some(state) = app.try_state::<AppState>() {
+        state.is_quitting.store(true, Ordering::SeqCst);
+    }
+    let app_clone = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        app_clone.exit(0);
+    });
+
     Ok(path_str)
 }
 
