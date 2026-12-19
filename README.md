@@ -23,7 +23,7 @@
 - **Tìm kiếm & Sao lưu nhanh**: Nhấn `Ctrl+F` (hoặc `Ctrl+K`) tìm kiếm tiếng Việt có dấu và không dấu; xuất/nhập tệp sao lưu `.json` chỉ với 1 chạm.
 
 ### 3. Chế độ kép linh hoạt & Giao diện cá nhân hóa
-- **Chế độ Cửa sổ đầy đủ**: Tối ưu cho cả màn hình laptop `1366×768`, tích hợp tab **Lịch** và **Ghi chú và đồng bộ**.
+- **Chế độ Cửa sổ đầy đủ**: Tối ưu cho cả màn hình laptop `1366×768`, tích hợp màn hình **Lịch** cùng nút **Cài đặt** (quản lý ghi chú, nhắc nhở và đồng bộ).
 - **Chế độ Ghim trên màn hình nền (Desktop Widget)**:
   - Không viền, chỉnh độ rõ/trong suốt sâu từ **1%–100%** sắc nét không mờ chữ, khởi động êm ái không chớp khung cửa sổ.
   - Nằm sát màn hình nền, **không bị ẩn khi bấm `Win + D`**, giữ nguyên khả năng gõ tiếng Việt (UniKey/EVKey), có hộp soạn ghi chú nổi rộng rãi, khóa/mở kéo thả và tự nhớ vị trí – kích thước.

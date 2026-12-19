@@ -137,6 +137,7 @@
     btnWhatsNewCheckUpdate: document.getElementById("btn-whats-new-check-update"),
     btnMenuQuit: document.getElementById("btn-menu-quit"),
 
+    brandHome: document.getElementById("brand-home"),
     tabCalendar: document.getElementById("tab-calendar"),
     tabArchive: document.getElementById("tab-archive"),
     viewCalendar: document.getElementById("view-calendar"),
@@ -184,7 +185,9 @@
     noteForm: document.getElementById("note-form"),
     noteFormBackdrop: document.getElementById("note-form-backdrop"),
     formModeTitle: document.getElementById("form-mode-title"),
+    noteFormDateSub: document.getElementById("note-form-date-sub"),
     btnCancelEdit: document.getElementById("btn-cancel-edit"),
+    btnCancelEditFooter: document.getElementById("btn-cancel-edit-footer"),
     noteId: document.getElementById("note-id"),
     noteTitle: document.getElementById("note-title"),
     noteContent: document.getElementById("note-content"),
@@ -446,17 +449,13 @@
   }
 
   function openNoteForm(focusTitle = true) {
+    els.formModeTitle.textContent =
+      state.editingNoteId !== null ? "Chỉnh sửa ghi chú" : "Thêm ghi chú mới";
+    const lunarText = els.detailLunarFull?.textContent?.trim();
+    const dateLabel = state.selectedDate ? `Ngày ${formatDisplayDate(state.selectedDate)}` : "";
+    els.noteFormDateSub.textContent = lunarText ? `${dateLabel} · ${lunarText}` : dateLabel;
     els.noteForm.classList.remove("hidden");
     els.noteFormBackdrop.classList.remove("hidden");
-    if (state.desktop.mode === "desktop" && state.selectedDate) {
-      els.formModeTitle.textContent =
-        state.editingNoteId !== null
-          ? `Sửa ghi chú (${formatDisplayDate(state.selectedDate)})`
-          : `Thêm ghi chú · ${formatDisplayDate(state.selectedDate)}`;
-    }
-    // Thu gọn danh sách ngày lễ tháng để dành không gian soạn ghi chú trên màn hình 768p
-    els.monthHolidaysList.classList.add("hidden");
-    els.btnToggleMonthHolidays.textContent = "Mở rộng ▾";
     if (focusTitle) els.noteTitle.focus();
   }
 
@@ -912,7 +911,15 @@
 
   function bindEvents() {
     els.tabCalendar.addEventListener("click", () => switchView("calendar"));
-    els.tabArchive.addEventListener("click", () => switchView("archive"));
+    els.tabArchive.addEventListener("click", () => {
+      switchView(state.activeView === "archive" ? "calendar" : "archive");
+    });
+    if (els.brandHome) {
+      els.brandHome.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        switchView("calendar");
+      });
+    }
 
     els.btnTheme.addEventListener("click", toggleTheme);
     els.btnDesktopTheme.addEventListener("click", toggleTheme);
@@ -1367,7 +1374,10 @@
       openNoteForm(true);
     });
     els.btnCancelEdit.addEventListener("click", closeNoteForm);
-    els.noteFormBackdrop.addEventListener("click", closeNoteForm);
+    els.btnCancelEditFooter.addEventListener("click", closeNoteForm);
+    els.noteFormBackdrop.addEventListener("click", (e) => {
+      if (e.target === els.noteFormBackdrop) closeNoteForm();
+    });
 
     els.btnToggleAlmanac.addEventListener("click", () => {
       const isHidden = els.almanacDetails.classList.toggle("hidden");

@@ -390,65 +390,14 @@ body[data-mode="desktop"] .detail-panel {
   overflow: visible;
 }
 
-/* Hộp soạn ghi chú nổi thoáng rộng giữa màn hình khi đang ở chế độ Ghim nền Desktop */
-.note-form-backdrop {
-  display: none;
-}
-
-body[data-mode="desktop"] .note-form-backdrop {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: 840;
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(4px);
+/* Bo góc lớp nền modal khớp với Widget khi đang ở chế độ Ghim nền */
+body[data-mode="desktop"] .modal-backdrop {
   border-radius: 16px;
 }
 
-body[data-mode="desktop"] .note-form {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(440px, calc(100vw - 28px));
-  max-height: calc(100vh - 28px);
-  overflow-y: auto;
-  z-index: 850;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  padding: 16px 18px;
-  box-shadow: var(--shadow-lg);
-}
-
-body[data-mode="desktop"] .note-form textarea {
-  min-height: 92px;
-}
-
-/* Cho phép mở popup ghi chú ngay cả khi đang bật chế độ Widget thu gọn (Ẩn cột ghi chú) */
+/* Chế độ Widget thu gọn (Ẩn cột ghi chú): vẫn mở được hộp thoại tạo ghi chú bình thường vì modal nằm ngoài detail-panel */
 body[data-mode="desktop"].desktop-compact .main-calendar { grid-template-columns: 1fr; }
-body[data-mode="desktop"].desktop-compact .detail-panel {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 830;
-}
-body[data-mode="desktop"].desktop-compact .detail-panel .day-card,
-body[data-mode="desktop"].desktop-compact .detail-panel .section-header,
-body[data-mode="desktop"].desktop-compact .detail-panel .day-notes-list {
-  display: none;
-}
-body[data-mode="desktop"].desktop-compact .detail-panel .notes-section {
-  background: transparent;
-  border: none;
-  padding: 0;
-  box-shadow: none;
-  pointer-events: none;
-}
-body[data-mode="desktop"].desktop-compact .note-form-backdrop,
-body[data-mode="desktop"].desktop-compact .note-form {
-  pointer-events: auto;
-}
+body[data-mode="desktop"].desktop-compact .detail-panel { display: none; }
 body[data-mode="desktop"] .calendar-panel { padding: 10px; }
 body[data-mode="desktop"] .legend { display: none; }
 body[data-mode="desktop"] .solar-num { font-size: 25px; }
@@ -567,59 +516,45 @@ body[data-mode="desktop"] .hero-day-num { font-size: 32px; width: 52px; height: 
   background: currentColor;
 }
 
-.segmented-tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--surface-alt);
-  padding: 4px;
-  border-radius: 12px;
-  border: 1.5px solid var(--border-strong);
-  box-shadow: var(--shadow-sm);
-  margin-left: 10px;
-}
-
-.seg-btn {
-  border: none;
-  background: transparent;
-  color: var(--text);
-  opacity: 0.72;
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 13px;
+.brand-clickable {
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  transition: all 0.16s ease;
 }
 
-.seg-btn:hover {
-  opacity: 1;
-  background: var(--surface-hover);
-}
-
-.seg-btn.active {
-  opacity: 1;
+.btn-settings.active {
   background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: #ffffff;
-  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.32);
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.30);
+}
+
+.btn-settings.active:hover {
+  background: linear-gradient(135deg, #1d4ed8, #1e40af);
+  color: #ffffff;
+}
+
+.settings-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.settings-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .seg-badge {
   background: var(--primary-soft);
   color: var(--primary);
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 800;
-}
-
-.seg-btn.active .seg-badge {
-  background: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
 }
 
 .quick-search {
@@ -1464,14 +1399,28 @@ body[data-theme="dark"] .almanac-badge.good {
 .note-item-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 7px; font-size: 10.5px; color: var(--text-muted); }
 .meta-pill { padding: 1px 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-weight: 600; }
 
-/* Collapsible Note Form */
+/* Note Editor Popup Modal (dùng chung cho cả Cửa sổ thường & Ghim nền) */
+.modal-card-note {
+  width: min(500px, 100%);
+  gap: 11px;
+}
+
 .note-form {
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
   display: flex;
   flex-direction: column;
+}
+
+.note-form textarea {
+  min-height: 98px;
+}
+
+.note-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  flex-shrink: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
 }
 
 .form-header { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; }
