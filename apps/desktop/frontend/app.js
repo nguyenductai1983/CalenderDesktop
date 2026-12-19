@@ -189,6 +189,7 @@
     btnCancelEdit: document.getElementById("btn-cancel-edit"),
     btnCancelEditFooter: document.getElementById("btn-cancel-edit-footer"),
     noteId: document.getElementById("note-id"),
+    noteDate: document.getElementById("note-date"),
     noteTitle: document.getElementById("note-title"),
     noteContent: document.getElementById("note-content"),
     colorPicker: document.getElementById("color-picker"),
@@ -208,6 +209,7 @@
     statPinned: document.getElementById("stat-pinned"),
     statLunar: document.getElementById("stat-lunar"),
     statDbPath: document.getElementById("stat-db-path"),
+    btnOpenDataFolder: document.getElementById("btn-open-data-folder"),
     archiveQuery: document.getElementById("archive-query"),
     archiveColor: document.getElementById("archive-color"),
     archiveMonth: document.getElementById("archive-month"),
@@ -348,9 +350,15 @@
     els.btnUpdatePill.classList.remove("hidden");
 
     els.updateModalTitle.textContent = `Phiên bản mới v${info.latest_version}`;
-    els.updateModalSub.textContent = `Đang dùng v${info.current_version}${
-      info.asset_name ? ` · Tệp cài đặt: ${info.asset_name}` : ""
-    }`;
+    if (info.is_portable_update) {
+      els.updateModalSub.textContent = `Đang dùng v${info.current_version} · Bản Portable (tự cập nhật tại chỗ, không cần cài đặt)`;
+      els.btnInstallUpdate.textContent = "Cập nhật tự động ngay";
+    } else {
+      els.updateModalSub.textContent = `Đang dùng v${info.current_version}${
+        info.asset_name ? ` · Tệp cài đặt: ${info.asset_name}` : ""
+      }`;
+      els.btnInstallUpdate.textContent = "Tải & Cài đặt ngay";
+    }
     els.updateReleaseNotes.textContent =
       (info.release_notes || "").trim() ||
       "Bản cập nhật mới đã sẵn sàng trên GitHub Releases. Toàn bộ dữ liệu ghi chú trong notes.db sẽ được giữ nguyên.";
@@ -451,8 +459,13 @@
   function openNoteForm(focusTitle = true) {
     els.formModeTitle.textContent =
       state.editingNoteId !== null ? "Chỉnh sửa ghi chú" : "Thêm ghi chú mới";
-    const lunarText = els.detailLunarFull?.textContent?.trim();
-    const dateLabel = state.selectedDate ? `Ngày ${formatDisplayDate(state.selectedDate)}` : "";
+    if (!els.noteDate.value) {
+      els.noteDate.value = state.selectedDate || state.today;
+    }
+    const activeDate = els.noteDate.value || state.selectedDate;
+    const lunarText =
+      activeDate === state.selectedDate ? els.detailLunarFull?.textContent?.trim() : "";
+    const dateLabel = activeDate ? `Ngày ${formatDisplayDate(activeDate)}` : "";
     els.noteFormDateSub.textContent = lunarText ? `${dateLabel} · ${lunarText}` : dateLabel;
     els.noteForm.classList.remove("hidden");
     els.noteFormBackdrop.classList.remove("hidden");
@@ -491,6 +504,7 @@
     state.editingNoteId = null;
     state.editingNoteIsDone = false;
     els.noteId.value = "";
+    els.noteDate.value = state.selectedDate || state.today;
     els.noteTitle.value = "";
     els.noteContent.value = "";
     els.noteLunarRecurring.checked = false;
@@ -509,6 +523,7 @@
     state.editingNoteId = note.id;
     state.editingNoteIsDone = Boolean(note.is_done);
     els.noteId.value = String(note.id);
+    els.noteDate.value = note.solar_date || state.selectedDate || state.today;
     els.noteTitle.value = note.title;
     els.noteContent.value = note.content;
     els.noteLunarRecurring.checked = Boolean(note.is_lunar_recurring);
@@ -1298,20 +1313,28 @@
     els.btnInstallUpdate.addEventListener("click", async () => {
       const upd = state.pendingUpdate;
       if (!upd?.download_url) return;
+      const isPortable = Boolean(upd.is_portable_update);
       els.btnInstallUpdate.disabled = true;
-      els.btnInstallUpdate.textContent = "Đang tải...";
+      els.btnInstallUpdate.textContent = isPortable ? "Đang tải bản mới..." : "Đang tải...";
       try {
-        const savedPath = await invoke("download_and_install_update", {
+        const result = await invoke("download_and_install_update", {
           downloadUrl: upd.download_url,
           assetName: upd.asset_name || `LichVietNotes-v${upd.latest_version}.exe`,
+          isPortable,
         });
-        showToast(`Đã tải xong (${savedPath}) — đang tự đóng ứng dụng để mở bộ cài đặt...`);
+        if (String(result || "").startsWith("portable:")) {
+          showToast("Đã tải xong — ứng dụng sẽ tự cập nhật tại chỗ và khởi động lại ngay...");
+        } else {
+          showToast(`Đã tải xong (${result}) — đang tự đóng ứng dụng để mở bộ cài đặt...`);
+        }
         closeUpdateModal();
       } catch (err) {
         showToast(`Lỗi tải bản cập nhật: ${err}`);
       } finally {
         els.btnInstallUpdate.disabled = false;
-        els.btnInstallUpdate.textContent = "Tải & Cài đặt ngay";
+        els.btnInstallUpdate.textContent = isPortable
+          ? "Cập nhật tự động ngay"
+          : "Tải & Cài đặt ngay";
       }
     });
 
@@ -1424,6 +1447,27 @@
       }
     });
 
+    els.btnOpenDataFolder.addEventListener("click", async () => {
+      try {
+        await invoke("open_data_folder");
+      } catch (err) {
+        showToast(`Không thể mở thư mục dữ liệu: ${err}`);
+      }
+    });
+
+    els.noteDate.addEventListener("change", () => {
+      if (els.noteDate.value) {
+        els.noteFormDateSub.textContent = `Ngày ${formatDisplayDate(els.noteDate.value)}`;
+      }
+    });
+
+    els.noteForm.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        els.noteForm.requestSubmit();
+      }
+    });
+
     els.noteForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const title = els.noteTitle.value.trim();
@@ -1433,9 +1477,11 @@
         return;
       }
 
+      const targetDate = els.noteDate.value || state.selectedDate || state.today;
       const reminderEnabled = els.noteReminderEnabled.checked;
       const reminderTime = reminderEnabled && els.noteReminderTime.value ? els.noteReminderTime.value : null;
       const remindBeforeDays = reminderEnabled ? parseInt(els.noteRemindBefore.value, 10) || 0 : 0;
+      const movedDate = targetDate !== state.selectedDate;
 
       try {
         if (state.editingNoteId !== null) {
@@ -1444,7 +1490,7 @@
               id: state.editingNoteId,
               title,
               content: els.noteContent.value,
-              solar_date: state.selectedDate,
+              solar_date: targetDate,
               is_lunar_recurring: els.noteLunarRecurring.checked,
               color_tag: state.selectedColor,
               is_pinned: els.notePinned.checked,
@@ -1454,13 +1500,17 @@
               is_done: state.editingNoteIsDone,
             },
           });
-          showToast("Đã cập nhật ghi chú");
+          showToast(
+            movedDate
+              ? `Đã dời ghi chú sang ngày ${formatDisplayDate(targetDate)}`
+              : "Đã cập nhật ghi chú"
+          );
         } else {
           await invoke("create_note", {
             draft: {
               title,
               content: els.noteContent.value,
-              solar_date: state.selectedDate,
+              solar_date: targetDate,
               is_lunar_recurring: els.noteLunarRecurring.checked,
               color_tag: state.selectedColor,
               is_pinned: els.notePinned.checked,
@@ -1469,7 +1519,17 @@
               remind_before_days: remindBeforeDays,
             },
           });
-          showToast("Đã lưu ghi chú mới");
+          showToast(
+            movedDate
+              ? `Đã lưu ghi chú cho ngày ${formatDisplayDate(targetDate)}`
+              : "Đã lưu ghi chú mới"
+          );
+        }
+        if (movedDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+          const [ty, tm] = targetDate.split("-").map(Number);
+          state.viewYear = ty;
+          state.viewMonth = tm;
+          state.selectedDate = targetDate;
         }
         closeNoteForm();
         await reloadAll();

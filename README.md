@@ -48,7 +48,7 @@
 ## Dữ liệu ghi chú lưu ở đâu?
 
 - **Ưu tiên chế độ Portable (ngay trong thư mục chương trình)**: `<thư_mục_chứa_exe>\data\notes.db` — dễ copy cả thư mục sang máy khác hoặc USB mà giữ trọn toàn bộ ghi chú và cài đặt.
-- **Tự động dự phòng**: Nếu cài vào thư mục hệ thống chỉ đọc (như `C:\Program Files`), app tự lưu tại `%APPDATA%\Nguyen Tai\CalenderDesktop\data\notes.db` (tự động kế thừa nếu có tệp dữ liệu từ bản cũ).
+- **Tự động dự phòng**: Nếu cài vào thư mục hệ thống chỉ đọc (như `C:\Program Files`), app tự lưu tại `%APPDATA%\%username%\CalenderDesktop\data\notes.db` (tự động kế thừa nếu có tệp dữ liệu từ bản cũ).
 - **Sao lưu thủ công**: Lưu tự động trong `data\backups\` cạnh tệp `notes.db` đồng thời tải tệp `.json` ra máy.
 
 ---

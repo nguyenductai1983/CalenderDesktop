@@ -1077,18 +1077,40 @@ async fn check_app_update(app: AppHandle) -> Result<updater::UpdateInfo, String>
 async fn download_and_install_update(
     download_url: String,
     asset_name: String,
+    is_portable: Option<bool>,
     app: AppHandle,
 ) -> Result<String, String> {
-    let saved_path = tauri::async_runtime::spawn_blocking(move || {
-        updater::download_release_asset(&download_url, &asset_name)
-    })
-    .await
-    .map_err(|e| format!("Lỗi tác vụ tải bản cập nhật: {e}"))??;
+    let lower_name = asset_name.to_lowercase();
+    let asset_looks_like_installer = lower_name.ends_with(".msi")
+        || lower_name.contains("setup")
+        || lower_name.contains("installer");
+    let use_portable_swap =
+        is_portable.unwrap_or_else(updater::is_portable_install) && !asset_looks_like_installer;
 
-    let path_str = saved_path.display().to_string();
-    // Khởi chạy bộ cài sau độ trễ ~1s và tự đóng hoàn toàn chương trình hiện tại
-    // để nhả khóa tệp .exe / SQLite / single-instance trước khi cài đè phiên bản mới.
-    platform::launch_installer_after_exit(&path_str)?;
+    let result_msg = if use_portable_swap {
+        let (current_exe, staged_exe) = tauri::async_runtime::spawn_blocking(move || {
+            updater::download_portable_update_file(&download_url)
+        })
+        .await
+        .map_err(|e| format!("Lỗi tác vụ tải bản cập nhật Portable: {e}"))??;
+
+        let cur_str = current_exe.display().to_string();
+        let new_str = staged_exe.display().to_string();
+        platform::apply_portable_self_update_after_exit(&cur_str, &new_str)?;
+        format!("portable:{cur_str}")
+    } else {
+        let saved_path = tauri::async_runtime::spawn_blocking(move || {
+            updater::download_release_asset(&download_url, &asset_name)
+        })
+        .await
+        .map_err(|e| format!("Lỗi tác vụ tải bản cập nhật: {e}"))??;
+
+        let path_str = saved_path.display().to_string();
+        // Khởi chạy bộ cài sau độ trễ ~1s và tự đóng hoàn toàn chương trình hiện tại
+        // để nhả khóa tệp .exe / SQLite / single-instance trước khi cài đè phiên bản mới.
+        platform::launch_installer_after_exit(&path_str)?;
+        path_str
+    };
 
     if let Some(state) = app.try_state::<AppState>() {
         state.is_quitting.store(true, Ordering::SeqCst);
@@ -1099,6 +1121,22 @@ async fn download_and_install_update(
         app_clone.exit(0);
     });
 
+    Ok(result_msg)
+}
+
+#[tauri::command]
+fn open_data_folder(state: State<'_, AppState>) -> Result<String, String> {
+    let dir_path = {
+        let store = lock_store(&state)?;
+        store
+            .db_path()
+            .and_then(|p| p.parent())
+            .map(|p| p.to_path_buf())
+            .ok_or_else(|| "Không xác định được thư mục chứa cơ sở dữ liệu".to_string())?
+    };
+    fs::create_dir_all(&dir_path).map_err(|e| e.to_string())?;
+    let path_str = dir_path.display().to_string();
+    platform::open_path_or_url(&path_str)?;
     Ok(path_str)
 }
 
@@ -1532,6 +1570,7 @@ fn main() {
             }
         }))
         .setup(|app| {
+            updater::cleanup_stale_update_files();
             let store = NoteStore::open_default()
                 .expect("Không thể khởi tạo cơ sở dữ liệu SQLite cục bộ");
             let initial_desktop = read_desktop_state(&store);
@@ -1608,6 +1647,18 @@ fn main() {
                     loop {
                         std::thread::sleep(Duration::from_secs(20));
                         evaluate_and_dispatch_reminders(&app_handle, false, false);
+                    }
+                });
+            }
+            // Tự động sao lưu ngầm mỗi ngày 1 bản JSON (giữ 7 bản gần nhất) sau khi mở app 5 giây (0ms ảnh hưởng khởi động)
+            {
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(5));
+                    if let Some(state) = app_handle.try_state::<AppState>() {
+                        if let Ok(store) = state.store.lock() {
+                            let _ = store.run_daily_auto_backup(Local::now().date_naive(), 7);
+                        }
                     }
                 });
             }
@@ -1695,6 +1746,7 @@ fn main() {
             clear_holiday_cache,
             check_app_update,
             download_and_install_update,
+            open_data_folder,
             open_external_url,
         ])
         .run(tauri::generate_context!())

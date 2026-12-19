@@ -281,10 +281,15 @@
               <div class="stat-label">Cơ sở dữ liệu cục bộ (SQLite)</div>
               <div id="stat-db-path" class="stat-path">--</div>
             </div>
-            <label class="checkbox-label autostart-toggle" title="Tự mở ứng dụng khi đăng nhập Windows">
-              <input id="chk-autostart" type="checkbox" />
-              <span>Tự khởi động cùng Windows</span>
-            </label>
+            <div class="stat-actions-col">
+              <label class="checkbox-label autostart-toggle" title="Tự mở ứng dụng khi đăng nhập Windows">
+                <input id="chk-autostart" type="checkbox" />
+                <span>Tự khởi động cùng Windows</span>
+              </label>
+              <button id="btn-open-data-folder" class="btn btn-xs btn-soft" type="button" title="Mở thư mục chứa notes.db và bản sao lưu tự động">
+                Mở thư mục dữ liệu
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -410,6 +415,11 @@
 
         <input id="note-id" type="hidden" />
 
+        <div class="note-date-row">
+          <label class="note-date-label" for="note-date">Ngày dương lịch</label>
+          <input id="note-date" class="note-date-input" type="date" required />
+        </div>
+
         <label class="field">
           <span>Tiêu đề *</span>
           <input
@@ -471,8 +481,9 @@
         </div>
 
         <div class="note-form-actions">
+          <span class="shortcut-hint">Ctrl+Enter để lưu nhanh</span>
           <button id="btn-cancel-edit-footer" class="btn btn-soft" type="button">Hủy</button>
-          <button id="btn-save-note" class="btn btn-primary" type="submit">Lưu ghi chú</button>
+          <button id="btn-save-note" class="btn btn-primary" type="submit" title="Lưu ghi chú (Ctrl+Enter)">Lưu ghi chú</button>
         </div>
       </form>
     </div>

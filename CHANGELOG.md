@@ -4,7 +4,18 @@ Tài liệu ghi lại toàn bộ các tính năng mới, cải tiến giao diệ
 
 ---
 
-## [v0.3.3] - 2026-12-17 *(Bản mới nhất)*
+## [v0.3.5] - 2026-12-19 *(Bản mới nhất)*
+
+### Tính năng mới & Tối ưu quan trọng
+- **Tự cập nhật tại chỗ cho bản Portable**: Khi chạy bản Portable `.exe`, bấm **Cập nhật tự động ngay** sẽ tự tải bản mới, kiểm tra tệp hợp lệ, tự thay thế tệp `.exe` cũ và khởi động lại ngay — không cần chạy trình cài đặt, giữ nguyên `data\notes.db`, shortcut và Autostart.
+- **Tự động sao lưu ngầm hằng ngày (Auto-Backup)**: Tự lưu bản dự phòng JSON vào thư mục `data\backups\` mỗi ngày 1 lần trên luồng nền (chạy sau 5 giây, không ảnh hưởng tốc độ khởi động), tự dọn giữ tối đa 7 bản gần nhất; bổ sung nút **Mở thư mục dữ liệu** trong `⚙ Cài đặt`.
+- **Cửa sổ con soạn ghi chú thoáng rộng**: Dùng chung hộp thoại nổi ở chính giữa cho cả chế độ Cửa sổ thường lẫn Ghim nền Desktop, hỗ trợ **đổi ngày trực tiếp** khi tạo/dời lịch ghi chú và phím tắt **`Ctrl + Enter`** lưu nhanh.
+- **Nút `⚙ Cài đặt` gọn gàng hơn**: Chuyển thanh tab cũ thành 1 nút bánh răng **Cài đặt** rõ nghĩa trên thanh công cụ.
+- **Tối ưu dung lượng siêu nhẹ (~73%)**: Bật cấu hình biên dịch tối ưu (`strip`, `lto = "thin"`, `opt-level = "s"`), giảm kích thước file `.exe` xuống chỉ còn khoảng **6–8 MB**.
+
+---
+
+## [v0.3.3] - 2026-12-17
 
 ### Tính năng mới — Nhắc nhở ghi chú (Note Reminder)
 - **Tự động nhắc khi đến ngày có ghi chú**: Vòng lặp chạy ngầm siêu nhẹ trong Rust tự quét các ghi chú đến hạn (hỗ trợ cả **ngày Dương lịch** và **ghi chú lặp hằng năm theo Âm lịch**), hoạt động kể cả khi app đang ghim nền hoặc ẩn dưới khay hệ thống.

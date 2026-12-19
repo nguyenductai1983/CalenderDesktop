@@ -1414,6 +1414,40 @@ body[data-theme="dark"] .almanac-badge.good {
   min-height: 98px;
 }
 
+.note-date-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.note-date-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.note-date-input {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.note-date-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
 .note-form-actions {
   display: flex;
   align-items: center;
@@ -1421,6 +1455,13 @@ body[data-theme="dark"] .almanac-badge.good {
   gap: 8px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
+}
+
+.shortcut-hint {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
 }
 
 .form-header { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; }
@@ -1729,6 +1770,7 @@ body.has-zodiac-bg[data-mode="window"] .month-holidays-card {
 .archive-summary { display: grid; grid-template-columns: repeat(3, 140px) 1fr; gap: 12px; }
 .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-sm); }
 .stat-row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.stat-actions-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .autostart-toggle { font-weight: 600; white-space: nowrap; }
 .stat-label { font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
 .stat-value { font-size: 22px; font-weight: 800; margin-top: 2px; color: var(--primary); font-variant-numeric: tabular-nums; }

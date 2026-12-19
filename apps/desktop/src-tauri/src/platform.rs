@@ -206,6 +206,30 @@ pub fn launch_installer_after_exit(target: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Tự thay thế tệp `.exe` Portable tại chỗ sau khi ứng dụng hiện tại thoát hoàn toàn,
+/// rồi tự khởi chạy lại phiên bản mới (không cần trình cài đặt, giữ nguyên tên tệp & `data/notes.db`).
+#[cfg(windows)]
+pub fn apply_portable_self_update_after_exit(
+    current_exe: &str,
+    new_exe: &str,
+) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    // Dùng /V:ON với !VAR! để an toàn tuyệt đối với đường dẫn có dấu cách, tiếng Việt hoặc ngoặc đơn ()
+    Command::new("cmd")
+        .env("LV_CUR_EXE", current_exe)
+        .env("LV_NEW_EXE", new_exe)
+        .raw_arg(
+            "/V:ON /C \"for /L %i in (1,1,20) do (ping -n 2 127.0.0.1 >nul & move /Y \"!LV_NEW_EXE!\" \"!LV_CUR_EXE!\" >nul 2>&1 && (start \"\" \"!LV_CUR_EXE!\" & exit 0))\"",
+        )
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("Không thể khởi chạy tiến trình thay thế bản Portable: {e}"))?;
+    Ok(())
+}
+
 #[cfg(not(windows))]
 pub fn open_path_or_url(target: &str) -> Result<(), String> {
     use std::process::Command;
@@ -219,4 +243,12 @@ pub fn open_path_or_url(target: &str) -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn launch_installer_after_exit(target: &str) -> Result<(), String> {
     open_path_or_url(target)
+}
+
+#[cfg(not(windows))]
+pub fn apply_portable_self_update_after_exit(
+    _current_exe: &str,
+    new_exe: &str,
+) -> Result<(), String> {
+    open_path_or_url(new_exe)
 }

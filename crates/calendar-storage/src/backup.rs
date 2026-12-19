@@ -1,9 +1,11 @@
 use crate::db::NoteStore;
 use crate::error::StorageError;
 use calendar_core::{normalize_vietnamese, Note, NoteFilter};
-use chrono::Local;
+use chrono::{Local, NaiveDate};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupPayload {
@@ -87,6 +89,57 @@ impl NoteStore {
         tx.commit()?;
         Ok(imported)
     }
+
+    /// Tự động sao lưu định kỳ mỗi ngày 1 bản JSON vào thư mục `backups/` cạnh `notes.db`
+    /// và tự dọn các bản cũ để chỉ giữ tối đa `keep_max` bản gần nhất (mặc định 7 bản).
+    pub fn run_daily_auto_backup(
+        &self,
+        today: NaiveDate,
+        keep_max: usize,
+    ) -> Result<Option<PathBuf>, StorageError> {
+        let Some(db_path) = self.db_path() else {
+            return Ok(None);
+        };
+        let Some(parent) = db_path.parent() else {
+            return Ok(None);
+        };
+        if self.summary()?.total_notes == 0 {
+            return Ok(None);
+        }
+
+        let backup_dir = parent.join("backups");
+        let filename = format!("auto-backup-{}.json", today.format("%Y-%m-%d"));
+        let target = backup_dir.join(&filename);
+        if target.exists() {
+            return Ok(None);
+        }
+
+        fs::create_dir_all(&backup_dir)?;
+        let json = self.export_json()?;
+        fs::write(&target, json)?;
+
+        if keep_max > 0 {
+            let mut auto_files: Vec<PathBuf> = fs::read_dir(&backup_dir)?
+                .filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.file_name()
+                        .and_then(|n| n.to_str())
+                        .map(|s| s.starts_with("auto-backup-") && s.ends_with(".json"))
+                        .unwrap_or(false)
+                })
+                .collect();
+            auto_files.sort();
+            if auto_files.len() > keep_max {
+                let to_remove = auto_files.len() - keep_max;
+                for old in auto_files.into_iter().take(to_remove) {
+                    let _ = fs::remove_file(old);
+                }
+            }
+        }
+
+        Ok(Some(target))
+    }
 }
 
 #[cfg(test)]
@@ -123,5 +176,51 @@ mod tests {
         let notes = store2.notes_for_date("2026-12-16").unwrap();
         assert_eq!(notes.len(), 1);
         assert_eq!(notes[0].title, "Sao lưu kiểm thử");
+    }
+
+    #[test]
+    fn test_daily_auto_backup_rotation() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "calender_desktop_autobackup_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&tmp_dir);
+        let db_path = tmp_dir.join("notes.db");
+        let store = NoteStore::open(&db_path).unwrap();
+
+        let d1 = NaiveDate::from_ymd_opt(2026, 12, 17).unwrap();
+        // Chưa có ghi chú -> không tạo file backup rỗng
+        assert!(store.run_daily_auto_backup(d1, 2).unwrap().is_none());
+
+        store
+            .create_note(&NoteDraft {
+                title: "Ghi chú mẫu".into(),
+                content: "Dữ liệu quan trọng".into(),
+                solar_date: "2026-12-17".into(),
+                is_lunar_recurring: false,
+                color_tag: "blue".into(),
+                is_pinned: false,
+                reminder_enabled: true,
+                reminder_time: None,
+                remind_before_days: 0,
+            })
+            .unwrap();
+
+        // Ngày 17 tạo mới; gọi lại trong cùng ngày 17 sẽ bỏ qua (None)
+        assert!(store.run_daily_auto_backup(d1, 2).unwrap().is_some());
+        assert!(store.run_daily_auto_backup(d1, 2).unwrap().is_none());
+
+        // Tạo tiếp ngày 18 & 19 với keep_max = 2 -> tự xóa ngày 17, chỉ giữ 18 & 19
+        let d2 = NaiveDate::from_ymd_opt(2026, 12, 18).unwrap();
+        let d3 = NaiveDate::from_ymd_opt(2026, 12, 19).unwrap();
+        assert!(store.run_daily_auto_backup(d2, 2).unwrap().is_some());
+        assert!(store.run_daily_auto_backup(d3, 2).unwrap().is_some());
+
+        let backup_dir = tmp_dir.join("backups");
+        assert!(!backup_dir.join("auto-backup-2026-12-17.json").exists());
+        assert!(backup_dir.join("auto-backup-2026-12-18.json").exists());
+        assert!(backup_dir.join("auto-backup-2026-12-19.json").exists());
+
+        let _ = fs::remove_dir_all(&tmp_dir);
     }
 }
