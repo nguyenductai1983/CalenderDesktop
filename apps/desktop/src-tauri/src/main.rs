@@ -335,6 +335,11 @@ fn configure_window_mode(
             let _ = window.show();
             platform::apply_desktop_pinning(window, true);
             let _ = window.set_skip_taskbar(true);
+            // Trả ngay Working Set RAM dư thừa từ chế độ cửa sổ đầy đủ sau khi chuyển sang Ghim nền
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(600));
+                platform::trim_process_memory_tree();
+            });
         }
     } else {
         platform::apply_desktop_pinning(window, false);
@@ -545,7 +550,12 @@ fn reveal_main_window(app: AppHandle, window: WebviewWindow) {
 
 #[tauri::command]
 fn hide_to_tray(window: WebviewWindow) -> Result<(), String> {
-    window.hide().map_err(|e| e.to_string())
+    window.hide().map_err(|e| e.to_string())?;
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(250));
+        platform::trim_process_memory_tree();
+    });
+    Ok(())
 }
 
 #[tauri::command]
@@ -1321,6 +1331,10 @@ fn setup_tray(app: &AppHandle, initial: &DesktopState) -> tauri::Result<()> {
                 }
                 "tray_hide" => {
                     let _ = window.hide();
+                    std::thread::spawn(|| {
+                        std::thread::sleep(Duration::from_millis(250));
+                        platform::trim_process_memory_tree();
+                    });
                 }
                 "tray_quit" => {
                     let state = app.state::<AppState>();
@@ -1650,6 +1664,15 @@ fn main() {
                     }
                 });
             }
+            // Thu gọn Working Set RAM sau khi khởi động xong (10s) và định kỳ mỗi 10 phút khi chạy nền
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_secs(10));
+                platform::trim_process_memory_tree();
+                loop {
+                    std::thread::sleep(Duration::from_secs(600));
+                    platform::trim_process_memory_tree();
+                }
+            });
             // Tự động sao lưu ngầm mỗi ngày 1 bản JSON (giữ 7 bản gần nhất) sau khi mở app 5 giây (0ms ảnh hưởng khởi động)
             {
                 let app_handle = app.handle().clone();
@@ -1686,6 +1709,10 @@ fn main() {
                     if !state.is_quitting.load(Ordering::SeqCst) {
                         api.prevent_close();
                         let _ = window.hide();
+                        std::thread::spawn(|| {
+                            std::thread::sleep(Duration::from_millis(250));
+                            platform::trim_process_memory_tree();
+                        });
                     }
                 }
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => {

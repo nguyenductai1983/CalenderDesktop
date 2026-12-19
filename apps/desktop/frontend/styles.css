@@ -169,28 +169,24 @@ body.has-zodiac-bg[data-theme="dark"]:not(.has-custom-bg) .zodiac-bg-layer {
   z-index: 60;
 }
 
+/* Dùng nền mờ bán trong suốt nhẹ GPU (tránh xếp chồng 10+ lớp backdrop-filter gây tốn RAM GPU Process) */
 body.has-zodiac-bg[data-mode="window"] .topbar {
   background: var(--glass-topbar);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 body.has-zodiac-bg[data-mode="window"] .day-card,
 body.has-zodiac-bg[data-mode="window"] .notes-section,
 body.has-zodiac-bg[data-mode="window"] .stat-card,
 body.has-zodiac-bg[data-mode="window"] .holiday-sync-card,
+body.has-zodiac-bg[data-mode="window"] .reminder-settings-card,
 body.has-zodiac-bg[data-mode="window"] .archive-filters,
 body.has-zodiac-bg[data-mode="window"] .archive-card {
   background: var(--glass-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border-color: var(--glass-border);
 }
 
 body.has-zodiac-bg .calendar-panel {
   background: var(--glass-calendar-panel);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
   border-color: var(--glass-border);
 }
 
@@ -224,16 +220,13 @@ body[data-mode="desktop"] {
 
 body[data-mode="desktop"] .app-shell {
   background: var(--widget-shell-bg);
-  backdrop-filter: blur(calc(var(--widget-alpha) * 14px));
-  -webkit-backdrop-filter: blur(calc(var(--widget-alpha) * 14px));
   border: 1px solid rgba(148, 163, 184, calc(var(--widget-alpha) * 0.40));
   border-radius: 16px;
 }
 
-/* Tắt hoàn toàn backdrop-filter khi Độ rõ < 20% để WebView2 render chữ sắc nét 1:1 không bị nhòe */
-body[data-mode="desktop"].widget-clear .app-shell {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+/* Khi Độ rõ < 20% (gần như trong suốt hoàn toàn): tắt hẳn lớp hình nền con giáp để giải phóng layer GPU */
+body[data-mode="desktop"].widget-clear .zodiac-bg-layer {
+  display: none !important;
 }
 
 /* Khi kéo Độ rõ trên Widget xuống 1%, hình nền 12 con giáp bên trong cũng tự mờ theo để trong suốt hoàn toàn */
@@ -1530,8 +1523,6 @@ body[data-theme="dark"] .almanac-badge.good {
 
 body.has-zodiac-bg[data-mode="window"] .month-holidays-card {
   background: var(--glass-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border-color: var(--glass-border);
 }
 

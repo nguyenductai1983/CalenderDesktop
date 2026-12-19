@@ -11,7 +11,8 @@ Tài liệu ghi lại toàn bộ các tính năng mới, cải tiến giao diệ
 - **Tự động sao lưu ngầm hằng ngày (Auto-Backup)**: Tự lưu bản dự phòng JSON vào thư mục `data\backups\` mỗi ngày 1 lần trên luồng nền (chạy sau 5 giây, không ảnh hưởng tốc độ khởi động), tự dọn giữ tối đa 7 bản gần nhất; bổ sung nút **Mở thư mục dữ liệu** trong `⚙ Cài đặt`.
 - **Cửa sổ con soạn ghi chú thoáng rộng**: Dùng chung hộp thoại nổi ở chính giữa cho cả chế độ Cửa sổ thường lẫn Ghim nền Desktop, hỗ trợ **đổi ngày trực tiếp** khi tạo/dời lịch ghi chú và phím tắt **`Ctrl + Enter`** lưu nhanh.
 - **Nút `⚙ Cài đặt` gọn gàng hơn**: Chuyển thanh tab cũ thành 1 nút bánh răng **Cài đặt** rõ nghĩa trên thanh công cụ.
-- **Tối ưu dung lượng siêu nhẹ (~73%)**: Bật cấu hình biên dịch tối ưu (`strip`, `lto = "thin"`, `opt-level = "s"`), giảm kích thước file `.exe` xuống chỉ còn khoảng **6–8 MB**.
+- **Tối ưu dung lượng siêu nhẹ (~73%) & Tiết kiệm RAM**: Bật cấu hình biên dịch tối ưu (`strip`, `lto = "thin"`, `opt-level = "s"`) giảm file `.exe` còn khoảng **6–8 MB**; tinh gọn tiến trình WebView2, lazy-load 12 hình nền Con Giáp, giảm lớp blur GPU thừa và chủ động trả Working Set RAM về Windows khi thu gọn/ghim nền.
+- **Mẹo tiết kiệm RAM khi chạy nền**: Chọn **Không hình nền** trong mục chọn hình nền 12 Con Giáp (hoặc để độ rõ Widget dưới `20%`) sẽ tắt hoàn toàn lớp ảnh nền, giúp giảm thêm đáng kể dung lượng RAM & GPU.
 
 ---
 

@@ -230,6 +230,75 @@ pub fn apply_portable_self_update_after_exit(
     Ok(())
 }
 
+/// Chủ động trả các trang nhớ (Working Set) không còn dùng của tiến trình chính và toàn bộ
+/// tiến trình con WebView2 về cho Windows Memory Manager (giảm đáng kể RAM khi chạy nền / thu gọn).
+#[cfg(windows)]
+pub fn trim_process_memory_tree() {
+    use std::collections::{HashMap, HashSet};
+    use std::mem::size_of;
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+    use windows_sys::Win32::System::Memory::SetProcessWorkingSetSizeEx;
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, GetCurrentProcessId, OpenProcess, PROCESS_SET_QUOTA,
+    };
+
+    unsafe {
+        // 1. Thu gọn Working Set của chính tiến trình Rust hiện tại
+        let _ = SetProcessWorkingSetSizeEx(GetCurrentProcess(), usize::MAX, usize::MAX, 0);
+
+        // 2. Quét danh sách tiến trình để tìm đúng các tiến trình con (msedgewebview2.exe) thuộc app này
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE || snapshot.is_null() {
+            return;
+        }
+
+        let mut children_by_parent: HashMap<u32, Vec<u32>> = HashMap::new();
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
+
+        if Process32FirstW(snapshot, &mut entry) != 0 {
+            loop {
+                children_by_parent
+                    .entry(entry.th32ParentProcessID)
+                    .or_default()
+                    .push(entry.th32ProcessID);
+                if Process32NextW(snapshot, &mut entry) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snapshot);
+
+        // Duyệt BFS thu thập toàn bộ cây tiến trình con (Browser -> GPU / Renderer / Utility)
+        let root_pid = GetCurrentProcessId();
+        let mut visited: HashSet<u32> = HashSet::new();
+        let mut stack: Vec<u32> = vec![root_pid];
+        visited.insert(root_pid);
+
+        while let Some(pid) = stack.pop() {
+            if let Some(children) = children_by_parent.get(&pid) {
+                for &child_pid in children {
+                    if visited.insert(child_pid) {
+                        stack.push(child_pid);
+                        let handle = OpenProcess(PROCESS_SET_QUOTA, 0, child_pid);
+                        if !handle.is_null() {
+                            let _ = SetProcessWorkingSetSizeEx(handle, usize::MAX, usize::MAX, 0);
+                            CloseHandle(handle);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn trim_process_memory_tree() {}
+
 #[cfg(not(windows))]
 pub fn open_path_or_url(target: &str) -> Result<(), String> {
     use std::process::Command;

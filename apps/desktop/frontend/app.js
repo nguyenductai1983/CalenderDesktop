@@ -446,6 +446,9 @@
 
     if (!isCal) {
       loadArchiveNotes();
+    } else {
+      // Giải phóng DOM danh sách lưu trữ khi quay về màn hình Lịch / Ghim nền để nhẹ RAM
+      els.archiveList.innerHTML = "";
     }
   }
 
@@ -950,13 +953,17 @@
       }
     });
 
-    // 12 Zodiac background modal
+    // 12 Zodiac background modal (Lazy-load 12 SVG chỉ khi mở modal và giải phóng DOM khi đóng để tiết kiệm RAM)
     const openBgModal = () => {
       closeMoreMenu();
+      initZodiacPickerGrid();
       renderZodiacBackground();
       els.bgModal.classList.remove("hidden");
     };
-    const closeBgModal = () => els.bgModal.classList.add("hidden");
+    const closeBgModal = () => {
+      els.bgModal.classList.add("hidden");
+      els.zodiacGrid.innerHTML = "";
+    };
 
     els.btnOpenBg.addEventListener("click", openBgModal);
     els.btnDesktopBg.addEventListener("click", openBgModal);
@@ -1290,7 +1297,10 @@
       } catch (_) {}
     }
 
-    const closeWhatsNewModal = () => els.whatsNewModal.classList.add("hidden");
+    const closeWhatsNewModal = () => {
+      els.whatsNewModal.classList.add("hidden");
+      els.whatsNewBody.innerHTML = "";
+    };
 
     els.topbarVersion.addEventListener("click", openWhatsNewModal);
     els.btnMenuWhatsNew.addEventListener("click", openWhatsNewModal);
@@ -1641,7 +1651,6 @@
 
   async function bootstrap() {
     initMonthSelectors();
-    initZodiacPickerGrid();
     bindEvents();
 
     if (!invoke) {

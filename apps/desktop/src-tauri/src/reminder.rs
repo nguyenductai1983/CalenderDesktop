@@ -126,5 +126,9 @@ pub fn show_or_update_popup(app: &AppHandle, payload: &ReminderPopupPayload) {
 pub fn close_popup(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(REMINDER_WINDOW_LABEL) {
         let _ = win.close();
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            crate::platform::trim_process_memory_tree();
+        });
     }
 }
