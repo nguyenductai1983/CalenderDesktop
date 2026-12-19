@@ -12,7 +12,8 @@ Tài liệu ghi lại toàn bộ các tính năng mới, cải tiến giao diệ
 - **Cửa sổ con soạn ghi chú thoáng rộng**: Dùng chung hộp thoại nổi ở chính giữa cho cả chế độ Cửa sổ thường lẫn Ghim nền Desktop, hỗ trợ **đổi ngày trực tiếp** khi tạo/dời lịch ghi chú và phím tắt **`Ctrl + Enter`** lưu nhanh.
 - **Nút `⚙ Cài đặt` gọn gàng hơn**: Chuyển thanh tab cũ thành 1 nút bánh răng **Cài đặt** rõ nghĩa trên thanh công cụ.
 - **Tối ưu dung lượng siêu nhẹ (~73%) & Tiết kiệm RAM**: Bật cấu hình biên dịch tối ưu (`strip`, `lto = "thin"`, `opt-level = "s"`) giảm file `.exe` còn khoảng **6–8 MB**; tinh gọn tiến trình WebView2, lazy-load 12 hình nền Con Giáp, giảm lớp blur GPU thừa và chủ động trả Working Set RAM về Windows khi thu gọn/ghim nền.
-- **Mẹo tiết kiệm RAM khi chạy nền**: Chọn **Không hình nền** trong mục chọn hình nền 12 Con Giáp (hoặc để độ rõ Widget dưới `20%`) sẽ tắt hoàn toàn lớp ảnh nền, giúp giảm thêm đáng kể dung lượng RAM & GPU.
+- **Chế độ Tiết kiệm RAM (tắt GPU & hiệu ứng)**: Bổ sung công tắc ngay trong `⚙ Cài đặt` (kèm hướng dẫn & tự khởi động lại 1 chạm) cho phép tắt hoàn toàn tiến trình **WebView2 GPU Process**, ẩn hình nền và hiệu ứng trong suốt để giảm thêm ~40–80 MB RAM trên máy 4–8 GB RAM.
+- **Mẹo tiết kiệm RAM khi giữ hiệu ứng**: Chọn **Không hình nền** trong mục chọn hình nền 12 Con Giáp (hoặc để độ rõ Widget dưới `20%`) sẽ tắt hoàn toàn lớp ảnh nền, giúp giảm thêm dung lượng RAM & GPU.
 
 ---
 

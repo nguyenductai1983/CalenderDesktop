@@ -19,6 +19,9 @@
       </div>
 
       <div class="desktop-bar-controls">
+        <span id="desktop-low-ram-badge" class="lock-badge low-ram-badge hidden" title="Đang bật Chế độ Tiết kiệm RAM (tắt GPU & trong suốt). Vào Cửa sổ → ⚙ Cài đặt để tắt nếu muốn dùng lại nền trong suốt.">
+          Tiết kiệm RAM
+        </span>
         <label class="opacity-control" title="Độ rõ / trong suốt của Widget trên màn hình nền (1%–100%)">
           <span>Độ rõ</span>
           <input id="desktop-opacity-slider" type="range" min="1" max="100" value="55" />
@@ -364,6 +367,22 @@
         </div>
       </section>
 
+      <section id="low-ram-card" class="low-ram-card">
+        <div class="low-ram-head">
+          <div class="low-ram-title-group">
+            <strong>Hiệu năng &amp; Tiết kiệm RAM</strong>
+            <span id="low-ram-status-pill" class="low-ram-pill">Mặc định · Đầy đủ hiệu ứng</span>
+          </div>
+          <label class="checkbox-label low-ram-toggle">
+            <input id="chk-low-ram" type="checkbox" />
+            <span>Chế độ Tiết kiệm RAM (tắt GPU &amp; hiệu ứng trong suốt)</span>
+          </label>
+        </div>
+        <div class="low-ram-hint">
+          Khuyên dùng cho máy 4–8 GB RAM hoặc khi cần chạy nền nhẹ nhất: tắt hoàn toàn tiến trình <strong>WebView2 GPU Process</strong> (giảm thêm ~40–80 MB RAM), ẩn hình nền 12 Con Giáp và hiệu ứng chuyển cảnh. Khi bật, chế độ Ghim nền sẽ dùng <strong>nền đặc (Sáng/Tối)</strong> thay vì trong suốt; ứng dụng sẽ <strong>tự khởi động lại</strong> để áp dụng.
+        </div>
+      </section>
+
       <section class="archive-filters">
         <input
           id="archive-query"
@@ -574,6 +593,30 @@
               Đóng
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Low-RAM Mode Guidance & Restart Confirmation -->
+    <div id="low-ram-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="low-ram-modal-title">
+      <div class="modal-card modal-card-sm">
+        <div class="modal-header">
+          <div>
+            <h2 id="low-ram-modal-title">Bật Chế độ Tiết kiệm RAM?</h2>
+            <span id="low-ram-modal-sub" class="modal-sub">Ứng dụng sẽ tự đóng và khởi động lại ngay để áp dụng thay đổi</span>
+          </div>
+          <button id="btn-close-low-ram-modal" class="btn btn-icon" type="button" title="Đóng" aria-label="Đóng">
+            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <ul id="low-ram-guide-list" class="low-ram-modal-list"></ul>
+
+        <div class="update-modal-actions">
+          <button id="btn-cancel-low-ram" class="btn btn-soft" type="button">Để sau</button>
+          <button id="btn-confirm-low-ram" class="btn btn-primary" type="button">
+            Áp dụng &amp; Khởi động lại ngay
+          </button>
         </div>
       </div>
     </div>

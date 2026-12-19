@@ -11,6 +11,7 @@ pub struct ReminderPopupPayload {
     pub theme: String,
     pub sound_enabled: bool,
     pub is_test: bool,
+    pub low_ram_mode: bool,
 }
 
 /// Tạo chữ ký đại diện cho danh sách nhắc nhở hiện hành để tránh phát chuông lặp lại mỗi 20 giây
@@ -105,7 +106,7 @@ pub fn show_or_update_popup(app: &AppHandle, payload: &ReminderPopupPayload) {
     .title("Nhắc nhở Lịch Việt")
     .inner_size(width, height)
     .decorations(false)
-    .transparent(true)
+    .transparent(!payload.low_ram_mode)
     .shadow(false)
     .resizable(false)
     .always_on_top(true)

@@ -20,11 +20,15 @@ use std::time::Duration;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State,
-    WebviewWindow, WindowEvent, Wry,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 
 const CHANGELOG_MD: &str = include_str!("../../../../CHANGELOG.md");
+
+const WEBVIEW_ARGS_NORMAL: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,MediaRouter,OptimizationHints,InterestFeedContentSuggestions --disable-background-networking --disable-component-update --disable-extensions --disable-sync --disable-default-apps --disable-domain-reliability --disable-gpu-shader-disk-cache --disable-gpu-rasterization --disable-accelerated-2d-canvas --disable-accelerated-video-decode --disable-gpu-memory-buffer-video-frames --disable-direct-composition-video-overlays --disable-webgl --disable-webgl2 --disable-3d-apis --renderer-process-limit=1 --js-flags=--max-old-space-size=48";
+
+const WEBVIEW_ARGS_LOW_RAM: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,MediaRouter,OptimizationHints,InterestFeedContentSuggestions --disable-background-networking --disable-component-update --disable-extensions --disable-sync --disable-default-apps --disable-domain-reliability --disable-gpu --disable-gpu-compositing --disable-gpu-shader-disk-cache --disable-gpu-rasterization --disable-accelerated-2d-canvas --disable-accelerated-video-decode --disable-webgl --disable-webgl2 --disable-3d-apis --renderer-process-limit=1 --js-flags=--max-old-space-size=32";
 
 struct TrayChecks {
     desktop_mode: CheckMenuItem<Wry>,
@@ -84,6 +88,16 @@ struct AppInfo {
     holiday_sync: HolidaySyncStatus,
     reminder_settings: ReminderSettings,
     show_whats_new: bool,
+    low_ram_mode: bool,
+}
+
+fn read_low_ram_mode(store: &NoteStore) -> bool {
+    store
+        .get_setting("low_ram_mode")
+        .ok()
+        .flatten()
+        .map(|v| v == "true")
+        .unwrap_or(false)
 }
 
 #[derive(Debug, Serialize)]
@@ -387,6 +401,7 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
     let background = read_background_state(&store);
     let holiday_sync = store.get_holiday_sync_status().map_err(|e| e.to_string())?;
     let reminder_settings = store.get_reminder_settings();
+    let low_ram_mode = read_low_ram_mode(&store);
     let last_seen = store.get_setting("last_seen_version").ok().flatten();
     let show_whats_new = match last_seen.as_deref() {
         Some(prev) => prev != updater::CURRENT_APP_VERSION,
@@ -407,6 +422,7 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
         holiday_sync,
         reminder_settings,
         show_whats_new,
+        low_ram_mode,
     })
 }
 
@@ -421,6 +437,33 @@ fn mark_whats_new_seen(state: State<'_, AppState>) -> Result<(), String> {
     store
         .set_setting("last_seen_version", updater::CURRENT_APP_VERSION)
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_low_ram_mode(
+    enabled: bool,
+    restart_now: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    {
+        let store = lock_store(&state)?;
+        store
+            .set_setting("low_ram_mode", if enabled { "true" } else { "false" })
+            .map_err(|e| e.to_string())?;
+    }
+
+    if restart_now {
+        platform::relaunch_self_after_exit()?;
+        state.is_quitting.store(true, Ordering::SeqCst);
+        let app_clone = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            app_clone.exit(0);
+        });
+    }
+
+    Ok(enabled)
 }
 
 #[tauri::command]
@@ -812,7 +855,7 @@ fn complete_reminder_note(
 
 #[tauri::command]
 fn test_reminder_popup(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let (theme, sound_enabled) = {
+    let (theme, sound_enabled, low_ram_mode) = {
         let store = lock_store(&state)?;
         let theme = store
             .get_setting("theme")
@@ -820,13 +863,15 @@ fn test_reminder_popup(app: AppHandle, state: State<'_, AppState>) -> Result<(),
             .flatten()
             .unwrap_or_else(|| "light".to_string());
         let sound_enabled = store.get_reminder_settings().sound_enabled;
-        (theme, sound_enabled)
+        let low_ram_mode = read_low_ram_mode(&store);
+        (theme, sound_enabled, low_ram_mode)
     };
     let payload = reminder::ReminderPopupPayload {
         reminders: vec![reminder::build_sample_test_reminder()],
         theme,
         sound_enabled,
         is_test: true,
+        low_ram_mode,
     };
     if let Ok(mut cur) = state.current_popup.lock() {
         *cur = Some(payload.clone());
@@ -1426,7 +1471,7 @@ fn evaluate_and_dispatch_reminders(
         return;
     };
 
-    let (due, theme, sound_enabled) = {
+    let (due, theme, sound_enabled, low_ram_mode) = {
         let Ok(store) = state.store.lock() else {
             return;
         };
@@ -1439,7 +1484,8 @@ fn evaluate_and_dispatch_reminders(
             .flatten()
             .unwrap_or_else(|| "light".to_string());
         let sound_enabled = store.get_reminder_settings().sound_enabled;
-        (due, theme, sound_enabled)
+        let low_ram_mode = read_low_ram_mode(&store);
+        (due, theme, sound_enabled, low_ram_mode)
     };
 
     update_tray_tooltip_count(app, due.len());
@@ -1482,6 +1528,7 @@ fn evaluate_and_dispatch_reminders(
             theme,
             sound_enabled,
             is_test: false,
+            low_ram_mode,
         };
         if let Ok(mut cur) = state.current_popup.lock() {
             *cur = Some(payload.clone());
@@ -1496,7 +1543,7 @@ fn refresh_active_popup_after_action(app: &AppHandle) {
         return;
     };
 
-    let (due, theme, sound_enabled) = {
+    let (due, theme, sound_enabled, low_ram_mode) = {
         let Ok(store) = state.store.lock() else {
             return;
         };
@@ -1507,7 +1554,8 @@ fn refresh_active_popup_after_action(app: &AppHandle) {
             .flatten()
             .unwrap_or_else(|| "light".to_string());
         let sound_enabled = store.get_reminder_settings().sound_enabled;
-        (due, theme, sound_enabled)
+        let low_ram_mode = read_low_ram_mode(&store);
+        (due, theme, sound_enabled, low_ram_mode)
     };
 
     update_tray_tooltip_count(app, due.len());
@@ -1533,6 +1581,7 @@ fn refresh_active_popup_after_action(app: &AppHandle) {
         // Không phát lại chuông khi người dùng vừa thao tác bớt 1 mục trên popup
         sound_enabled: false,
         is_test: false,
+        low_ram_mode,
     };
     let _ = sound_enabled;
     if let Ok(mut cur) = state.current_popup.lock() {
@@ -1588,6 +1637,7 @@ fn main() {
             let store = NoteStore::open_default()
                 .expect("Không thể khởi tạo cơ sở dữ liệu SQLite cục bộ");
             let initial_desktop = read_desktop_state(&store);
+            let initial_low_ram = read_low_ram_mode(&store);
             let startup_sync_url = store.should_auto_sync_holidays();
 
             app.manage(AppState {
@@ -1600,15 +1650,37 @@ fn main() {
                 last_reminder_sig: Mutex::new(String::new()),
             });
 
+            // Tạo động cửa sổ "main" để áp dụng đúng cờ WebView2 & transparent theo Chế độ Tiết kiệm RAM
+            let browser_args = if initial_low_ram {
+                WEBVIEW_ARGS_LOW_RAM
+            } else {
+                WEBVIEW_ARGS_NORMAL
+            };
+            let main_window = WebviewWindowBuilder::new(
+                app,
+                "main",
+                WebviewUrl::App("index.html".into()),
+            )
+            .title("Lịch Việt & Ghi chú")
+            .inner_size(1080.0, 660.0)
+            .min_inner_size(420.0, 360.0)
+            .resizable(true)
+            .transparent(!initial_low_ram)
+            .decorations(false)
+            .shadow(false)
+            .skip_taskbar(true)
+            .visible(false)
+            .center()
+            .additional_browser_args(browser_args)
+            .build()?;
+
             setup_tray(app.handle(), &initial_desktop)?;
             let initial_today = Local::now().date_naive();
             apply_today_icon(app.handle(), initial_today);
 
-            if let Some(window) = app.get_webview_window("main") {
-                // Cấu hình sẵn toàn bộ kiểu cửa sổ/widget ở trạng thái ẩn để KHÔNG chớp khung khi khởi động;
-                // cửa sổ sẽ chỉ hiện mượt khi frontend render xong (gọi lệnh reveal_main_window).
-                let _ = configure_window_mode(app.handle(), &window, &initial_desktop.mode, false);
-            }
+            // Cấu hình sẵn toàn bộ kiểu cửa sổ/widget ở trạng thái ẩn để KHÔNG chớp khung khi khởi động;
+            // cửa sổ sẽ chỉ hiện mượt khi frontend render xong (gọi lệnh reveal_main_window).
+            let _ = configure_window_mode(app.handle(), &main_window, &initial_desktop.mode, false);
             if let Some(state) = app.try_state::<AppState>() {
                 state.geometry_ready.store(true, Ordering::SeqCst);
             }
@@ -1735,6 +1807,7 @@ fn main() {
             get_app_info,
             get_changelog,
             mark_whats_new_seen,
+            set_low_ram_mode,
             set_theme,
             set_background_settings,
             set_window_mode,

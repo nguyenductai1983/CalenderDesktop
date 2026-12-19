@@ -230,6 +230,27 @@ pub fn apply_portable_self_update_after_exit(
     Ok(())
 }
 
+/// Tự khởi động lại chính ứng dụng hiện tại sau độ trễ ~1 giây (dùng khi đổi Chế độ Tiết kiệm RAM)
+/// để tiến trình cũ thoát hoàn toàn và nhả khóa single-instance trước khi tiến trình mới khởi chạy.
+#[cfg(windows)]
+pub fn relaunch_self_after_exit() -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    let exe_path = std::env::current_exe()
+        .map_err(|e| format!("Không xác định được tệp chương trình để khởi động lại: {e}"))?;
+    let exe_str = exe_path.display().to_string();
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    Command::new("cmd")
+        .env("LV_RELAUNCH_EXE", exe_str)
+        .raw_arg("/C \"ping -n 2 127.0.0.1 >nul & start \"\" \"%LV_RELAUNCH_EXE%\"\"")
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("Không thể khởi động lại ứng dụng trên Windows: {e}"))?;
+    Ok(())
+}
+
 /// Chủ động trả các trang nhớ (Working Set) không còn dùng của tiến trình chính và toàn bộ
 /// tiến trình con WebView2 về cho Windows Memory Manager (giảm đáng kể RAM khi chạy nền / thu gọn).
 #[cfg(windows)]
@@ -294,6 +315,17 @@ pub fn trim_process_memory_tree() {
             }
         }
     }
+}
+
+#[cfg(not(windows))]
+pub fn relaunch_self_after_exit() -> Result<(), String> {
+    use std::process::Command;
+    let exe_path = std::env::current_exe()
+        .map_err(|e| format!("Không xác định được tệp chương trình: {e}"))?;
+    Command::new(exe_path)
+        .spawn()
+        .map_err(|e| format!("Không thể khởi động lại ứng dụng: {e}"))?;
+    Ok(())
 }
 
 #[cfg(not(windows))]

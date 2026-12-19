@@ -55,6 +55,8 @@
     editingNoteId: null,
     editingNoteIsDone: false,
     theme: "light",
+    lowRamMode: false,
+    pendingLowRamTarget: null,
     reminderSettings: {
       enabled: true,
       default_time: "08:00",
@@ -82,6 +84,7 @@
     desktopBar: document.getElementById("desktop-bar"),
     desktopDragHandle: document.getElementById("desktop-drag-handle"),
     desktopLockBadge: document.getElementById("desktop-lock-badge"),
+    desktopLowRamBadge: document.getElementById("desktop-low-ram-badge"),
     desktopOpacitySlider: document.getElementById("desktop-opacity-slider"),
     btnDesktopNotes: document.getElementById("btn-desktop-notes"),
     btnDesktopLock: document.getElementById("btn-desktop-lock"),
@@ -204,6 +207,16 @@
     chkRemSound: document.getElementById("chk-rem-sound"),
     chkRemStartup: document.getElementById("chk-rem-startup"),
     btnTestReminder: document.getElementById("btn-test-reminder"),
+
+    chkLowRam: document.getElementById("chk-low-ram"),
+    lowRamStatusPill: document.getElementById("low-ram-status-pill"),
+    lowRamModal: document.getElementById("low-ram-modal"),
+    lowRamModalTitle: document.getElementById("low-ram-modal-title"),
+    lowRamModalSub: document.getElementById("low-ram-modal-sub"),
+    lowRamGuideList: document.getElementById("low-ram-guide-list"),
+    btnCloseLowRamModal: document.getElementById("btn-close-low-ram-modal"),
+    btnCancelLowRam: document.getElementById("btn-cancel-low-ram"),
+    btnConfirmLowRam: document.getElementById("btn-confirm-low-ram"),
 
     statTotal: document.getElementById("stat-total"),
     statPinned: document.getElementById("stat-pinned"),
@@ -479,6 +492,23 @@
     const enabled = Boolean(els.noteReminderEnabled.checked);
     els.noteReminderTime.disabled = !enabled;
     els.noteRemindBefore.disabled = !enabled;
+  }
+
+  function applyLowRamMode(enabled) {
+    state.lowRamMode = Boolean(enabled);
+    document.body.classList.toggle("low-ram-mode", state.lowRamMode);
+    if (els.chkLowRam) {
+      els.chkLowRam.checked = state.lowRamMode;
+    }
+    if (els.lowRamStatusPill) {
+      els.lowRamStatusPill.textContent = state.lowRamMode
+        ? "Đang bật · Tiết kiệm RAM"
+        : "Mặc định · Đầy đủ hiệu ứng";
+      els.lowRamStatusPill.classList.toggle("active", state.lowRamMode);
+    }
+    if (els.desktopLowRamBadge) {
+      els.desktopLowRamBadge.classList.toggle("hidden", !state.lowRamMode);
+    }
   }
 
   function applyReminderSettings(settings) {
@@ -956,6 +986,10 @@
     // 12 Zodiac background modal (Lazy-load 12 SVG chỉ khi mở modal và giải phóng DOM khi đóng để tiết kiệm RAM)
     const openBgModal = () => {
       closeMoreMenu();
+      if (state.lowRamMode) {
+        showToast("Đang bật Chế độ Tiết kiệm RAM nên hình nền tạm ẩn — tắt trong ⚙ Cài đặt để dùng lại.");
+        return;
+      }
       initZodiacPickerGrid();
       renderZodiacBackground();
       els.bgModal.classList.remove("hidden");
@@ -1457,6 +1491,63 @@
       }
     });
 
+    // Low-RAM mode guidance dialog & 1-click restart
+    function closeLowRamModal() {
+      state.pendingLowRamTarget = null;
+      els.lowRamModal.classList.add("hidden");
+      els.chkLowRam.checked = state.lowRamMode;
+    }
+
+    function openLowRamModal(targetEnabled) {
+      state.pendingLowRamTarget = targetEnabled;
+      if (targetEnabled) {
+        els.lowRamModalTitle.textContent = "Bật Chế độ Tiết kiệm RAM?";
+        els.lowRamModalSub.textContent = "Ứng dụng sẽ tự đóng và khởi động lại ngay để giải phóng tiến trình GPU";
+        els.lowRamGuideList.innerHTML = `
+          <li><strong>Tắt hoàn toàn WebView2 GPU Process:</strong> giúp giảm thêm khoảng <strong>40–80 MB RAM</strong>, rất mượt cho máy 4–8 GB RAM.</li>
+          <li><strong>Tắt hình nền &amp; hiệu ứng trong suốt:</strong> chế độ Ghim nền sẽ hiển thị <strong>nền đặc (Sáng/Tối)</strong> sắc nét thay vì nhìn xuyên qua hình nền Windows.</li>
+          <li><strong>Giữ nguyên 100% tính năng &amp; dữ liệu:</strong> lịch Âm–Dương, Hoàng Đạo, ghi chú, nhắc nhở và sao lưu vẫn hoạt động đầy đủ.</li>
+          <li>Bạn có thể tắt lại chế độ này bất cứ lúc nào trong <strong>⚙ Cài đặt</strong>.</li>
+        `;
+        els.btnConfirmLowRam.textContent = "Bật & Khởi động lại ngay";
+      } else {
+        els.lowRamModalTitle.textContent = "Tắt Chế độ Tiết kiệm RAM?";
+        els.lowRamModalSub.textContent = "Ứng dụng sẽ tự khởi động lại để khôi phục giao diện trong suốt & hình nền";
+        els.lowRamGuideList.innerHTML = `
+          <li><strong>Khôi phục độ trong suốt 1%–100%</strong> cho chế độ Ghim nền Desktop Widget.</li>
+          <li><strong>Bật lại hình nền 12 Con Giáp</strong> và hiệu ứng chuyển cảnh mượt mà.</li>
+          <li>Mức tiêu thụ RAM sẽ cao hơn nhẹ do kích hoạt lại lớp đồ họa trong suốt của Windows.</li>
+        `;
+        els.btnConfirmLowRam.textContent = "Khôi phục & Khởi động lại ngay";
+      }
+      els.lowRamModal.classList.remove("hidden");
+    }
+
+    els.chkLowRam.addEventListener("change", () => {
+      const target = Boolean(els.chkLowRam.checked);
+      if (target === state.lowRamMode) return;
+      openLowRamModal(target);
+    });
+    els.btnCloseLowRamModal.addEventListener("click", closeLowRamModal);
+    els.btnCancelLowRam.addEventListener("click", closeLowRamModal);
+    els.lowRamModal.addEventListener("click", (e) => {
+      if (e.target === els.lowRamModal) closeLowRamModal();
+    });
+    els.btnConfirmLowRam.addEventListener("click", async () => {
+      if (state.pendingLowRamTarget === null) return;
+      const target = state.pendingLowRamTarget;
+      els.btnConfirmLowRam.disabled = true;
+      els.btnConfirmLowRam.textContent = "Đang khởi động lại...";
+      try {
+        await invoke("set_low_ram_mode", { enabled: target, restartNow: true });
+        showToast("Đã lưu cài đặt — ứng dụng đang tự khởi động lại...");
+      } catch (err) {
+        showToast(`Lỗi chuyển chế độ Tiết kiệm RAM: ${err}`);
+        els.btnConfirmLowRam.disabled = false;
+        closeLowRamModal();
+      }
+    });
+
     els.btnOpenDataFolder.addEventListener("click", async () => {
       try {
         await invoke("open_data_folder");
@@ -1627,6 +1718,9 @@
         closeBgModal();
         closeUpdateModal();
         closeWhatsNewModal();
+        if (!els.lowRamModal.classList.contains("hidden")) {
+          closeLowRamModal();
+        }
         if (!els.noteForm.classList.contains("hidden")) {
           closeNoteForm();
         }
@@ -1720,10 +1814,13 @@
       els.appVersionText.textContent = `Phiên bản hiện tại: v${info.app_version} · Nguồn cập nhật: ${info.github_repo}`;
       els.whatsNewFooterVersion.textContent = `Đang chạy phiên bản v${info.app_version}`;
       applyTheme(info.theme);
+      applyLowRamMode(info.low_ram_mode);
       applyDesktopState(info.desktop);
       if (info.background) {
         state.background = info.background;
-        renderZodiacBackground();
+        if (!info.low_ram_mode) {
+          renderZodiacBackground();
+        }
       }
       applyHolidaySyncStatus(info.holiday_sync);
       if (info.reminder_settings) {

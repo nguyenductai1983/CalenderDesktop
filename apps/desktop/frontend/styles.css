@@ -1786,6 +1786,129 @@ body.has-zodiac-bg[data-mode="window"] .month-holidays-card {
   box-shadow: var(--shadow-sm);
 }
 
+.low-ram-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.low-ram-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.low-ram-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.low-ram-title-group strong {
+  font-size: 13px;
+}
+
+.low-ram-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.low-ram-pill.active {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: #15803d;
+}
+
+body[data-theme="dark"] .low-ram-pill.active {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+
+.low-ram-toggle {
+  font-weight: 700;
+}
+
+.low-ram-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.low-ram-modal-list {
+  margin: 0;
+  padding: 10px 14px 10px 28px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.48;
+}
+
+.low-ram-badge {
+  background: rgba(22, 163, 74, 0.16);
+  color: #15803d;
+}
+
+body[data-theme="dark"] .low-ram-badge {
+  background: rgba(34, 197, 94, 0.22);
+  color: #4ade80;
+}
+
+/* Chế độ Tiết kiệm RAM: tắt hoàn toàn hình nền, bóng đổ, chuyển cảnh & dùng nền đặc sắc nét */
+body.low-ram-mode *,
+body.low-ram-mode *::before,
+body.low-ram-mode *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+body.low-ram-mode .zodiac-bg-layer {
+  display: none !important;
+}
+
+body.low-ram-mode .modal-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.low-ram-mode[data-mode="desktop"] .opacity-control {
+  display: none !important;
+}
+
+body.low-ram-mode[data-mode="desktop"] .app-shell {
+  background: var(--bg) !important;
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+}
+
+body.low-ram-mode[data-mode="desktop"] .day-card,
+body.low-ram-mode[data-mode="desktop"] .notes-section,
+body.low-ram-mode[data-mode="desktop"] .calendar-panel {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+
+body.low-ram-mode[data-mode="desktop"] .day-cell {
+  border-color: var(--border) !important;
+}
+
 .reminder-settings-row {
   display: flex;
   align-items: center;
