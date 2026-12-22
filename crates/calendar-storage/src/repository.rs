@@ -1,6 +1,6 @@
 use crate::db::NoteStore;
 use crate::error::StorageError;
-use calendar_core::models::build_month_grid_with_feed;
+use calendar_core::models::build_month_grid_with_options;
 use calendar_core::{
     convert_solar_to_lunar, normalize_vietnamese, DueReminder, MonthGrid, Note, NoteDraft,
     NoteFilter, NoteSummary, NoteUpdate, ReminderSettings, VIETNAM_TIMEZONE,
@@ -512,8 +512,20 @@ impl NoteStore {
         today: NaiveDate,
     ) -> Result<MonthGrid, StorageError> {
         let cached_holidays = self.cached_holiday_feed();
-        let mut grid = build_month_grid_with_feed(year, month, today, cached_holidays.as_ref())
-            .ok_or_else(|| StorageError::InvalidDate(format!("{year:04}-{month:02}-01")))?;
+        let start_on_sunday = self
+            .get_setting("week_start")
+            .ok()
+            .flatten()
+            .map(|v| v == "sun")
+            .unwrap_or(false);
+        let mut grid = build_month_grid_with_options(
+            year,
+            month,
+            today,
+            cached_holidays.as_ref(),
+            start_on_sunday,
+        )
+        .ok_or_else(|| StorageError::InvalidDate(format!("{year:04}-{month:02}-01")))?;
 
         let start_date = grid.days.first().map(|d| d.solar_date.clone()).unwrap_or_default();
         let end_date = grid.days.last().map(|d| d.solar_date.clone()).unwrap_or_default();

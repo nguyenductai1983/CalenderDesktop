@@ -55,6 +55,7 @@
     editingNoteId: null,
     editingNoteIsDone: false,
     theme: "light",
+    weekStart: "mon",
     lowRamMode: false,
     pendingLowRamTarget: null,
     reminderSettings: {
@@ -156,6 +157,9 @@
     btnNextMonth: document.getElementById("btn-next-month"),
     selectMonth: document.getElementById("select-month"),
     inputYear: document.getElementById("input-year"),
+    btnWeekStart: document.getElementById("btn-week-start"),
+    selectWeekStart: document.getElementById("select-week-start"),
+    weekdaysRow: document.getElementById("weekdays-row"),
     btnToday: document.getElementById("btn-today"),
     calendarGrid: document.getElementById("calendar-grid"),
 
@@ -492,6 +496,58 @@
     const enabled = Boolean(els.noteReminderEnabled.checked);
     els.noteReminderTime.disabled = !enabled;
     els.noteRemindBefore.disabled = !enabled;
+  }
+
+  function renderWeekdaysHeader() {
+    const isSun = state.weekStart === "sun";
+    const cols = isSun
+      ? [
+          { label: "CN", cls: "sunday" },
+          { label: "T2", cls: "monday" },
+          { label: "T3", cls: "" },
+          { label: "T4", cls: "" },
+          { label: "T5", cls: "" },
+          { label: "T6", cls: "" },
+          { label: "T7", cls: "saturday" },
+        ]
+      : [
+          { label: "T2", cls: "monday" },
+          { label: "T3", cls: "" },
+          { label: "T4", cls: "" },
+          { label: "T5", cls: "" },
+          { label: "T6", cls: "" },
+          { label: "T7", cls: "saturday" },
+          { label: "CN", cls: "sunday" },
+        ];
+
+    if (els.weekdaysRow) {
+      els.weekdaysRow.innerHTML = cols
+        .map((c) => `<div${c.cls ? ` class="${c.cls}"` : ""}>${c.label}</div>`)
+        .join("");
+    }
+    if (els.btnWeekStart) {
+      els.btnWeekStart.textContent = isSun ? "CN → T7" : "T2 → CN";
+    }
+    if (els.selectWeekStart) {
+      els.selectWeekStart.value = state.weekStart;
+    }
+  }
+
+  async function applyWeekStartChange(next) {
+    const normalized = next === "sun" ? "sun" : "mon";
+    try {
+      const saved = await invoke("set_week_start", { weekStart: normalized });
+      state.weekStart = saved === "sun" ? "sun" : "mon";
+      renderWeekdaysHeader();
+      await loadMonthGrid();
+      showToast(
+        state.weekStart === "sun"
+          ? "Đã đổi đầu tuần: Chủ Nhật → Thứ 7 (CN–T7)"
+          : "Đã đổi đầu tuần: Thứ 2 → Chủ Nhật (T2–CN)"
+      );
+    } catch (err) {
+      showToast(`Không thể đổi ngày đầu tuần: ${err}`);
+    }
   }
 
   function applyLowRamMode(enabled) {
@@ -1436,6 +1492,17 @@
       await loadDayDetails(state.today);
     });
 
+    if (els.btnWeekStart) {
+      els.btnWeekStart.addEventListener("click", () => {
+        applyWeekStartChange(state.weekStart === "sun" ? "mon" : "sun");
+      });
+    }
+    if (els.selectWeekStart) {
+      els.selectWeekStart.addEventListener("change", () => {
+        applyWeekStartChange(els.selectWeekStart.value);
+      });
+    }
+
     els.btnNewNote.addEventListener("click", () => {
       closeNoteForm();
       openNoteForm(true);
@@ -1814,6 +1881,8 @@
       els.appVersionText.textContent = `Phiên bản hiện tại: v${info.app_version} · Nguồn cập nhật: ${info.github_repo}`;
       els.whatsNewFooterVersion.textContent = `Đang chạy phiên bản v${info.app_version}`;
       applyTheme(info.theme);
+      state.weekStart = info.week_start === "sun" ? "sun" : "mon";
+      renderWeekdaysHeader();
       applyLowRamMode(info.low_ram_mode);
       applyDesktopState(info.desktop);
       if (info.background) {

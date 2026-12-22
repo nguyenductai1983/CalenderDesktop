@@ -89,6 +89,8 @@ struct AppInfo {
     reminder_settings: ReminderSettings,
     show_whats_new: bool,
     low_ram_mode: bool,
+    /// "mon" (T2 -> CN) hoặc "sun" (CN -> T7)
+    week_start: String,
 }
 
 fn read_low_ram_mode(store: &NoteStore) -> bool {
@@ -402,6 +404,12 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
     let holiday_sync = store.get_holiday_sync_status().map_err(|e| e.to_string())?;
     let reminder_settings = store.get_reminder_settings();
     let low_ram_mode = read_low_ram_mode(&store);
+    let week_start = store
+        .get_setting("week_start")
+        .ok()
+        .flatten()
+        .filter(|v| v == "sun" || v == "mon")
+        .unwrap_or_else(|| "mon".to_string());
     let last_seen = store.get_setting("last_seen_version").ok().flatten();
     let show_whats_new = match last_seen.as_deref() {
         Some(prev) => prev != updater::CURRENT_APP_VERSION,
@@ -423,6 +431,7 @@ fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
         reminder_settings,
         show_whats_new,
         low_ram_mode,
+        week_start,
     })
 }
 
@@ -464,6 +473,16 @@ fn set_low_ram_mode(
     }
 
     Ok(enabled)
+}
+
+#[tauri::command]
+fn set_week_start(week_start: String, state: State<'_, AppState>) -> Result<String, String> {
+    let store = lock_store(&state)?;
+    let normalized = if week_start == "sun" { "sun" } else { "mon" };
+    store
+        .set_setting("week_start", normalized)
+        .map_err(|e| e.to_string())?;
+    Ok(normalized.to_string())
 }
 
 #[tauri::command]
@@ -1808,6 +1827,7 @@ fn main() {
             get_changelog,
             mark_whats_new_seen,
             set_low_ram_mode,
+            set_week_start,
             set_theme,
             set_background_settings,
             set_window_mode,

@@ -530,6 +530,24 @@ body[data-mode="desktop"] .hero-day-num { font-size: 32px; width: 52px; height: 
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.week-start-setting {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.btn-week-start {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 9px;
+  letter-spacing: 0.01em;
 }
 
 .settings-heading {
@@ -913,6 +931,32 @@ body[data-mode="desktop"] .hero-day-num { font-size: 32px; width: 52px; height: 
 .day-cell.public-holiday {
   background: var(--danger-soft);
   border-color: rgba(220, 38, 38, 0.18);
+}
+
+/* Tô nền phân vùng dịu nhẹ cho cột Thứ 7 & Chủ Nhật giúp nhìn lướt nhận diện ngay ngày nghỉ cuối tuần */
+.day-cell.sunday:not(.other-month):not(.selected):not(.public-holiday) {
+  background: rgba(220, 38, 38, 0.045);
+  border-color: rgba(220, 38, 38, 0.11);
+}
+
+.day-cell.saturday:not(.other-month):not(.selected):not(.public-holiday) {
+  background: rgba(234, 88, 12, 0.032);
+  border-color: rgba(234, 88, 12, 0.09);
+}
+
+body[data-theme="dark"] .day-cell.sunday:not(.other-month):not(.selected):not(.public-holiday) {
+  background: rgba(248, 113, 113, 0.065);
+  border-color: rgba(248, 113, 113, 0.14);
+}
+
+body[data-theme="dark"] .day-cell.saturday:not(.other-month):not(.selected):not(.public-holiday) {
+  background: rgba(251, 146, 60, 0.05);
+  border-color: rgba(251, 146, 60, 0.11);
+}
+
+body[data-mode="desktop"] .day-cell.sunday:not(.other-month):not(.selected):not(.public-holiday),
+body[data-mode="desktop"] .day-cell.saturday:not(.other-month):not(.selected):not(.public-holiday) {
+  background: transparent;
 }
 
 .day-cell-center {

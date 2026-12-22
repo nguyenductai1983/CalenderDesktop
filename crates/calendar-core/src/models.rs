@@ -201,7 +201,7 @@ pub fn build_calendar_day_with_feed(
 }
 
 pub fn build_month_grid(year: i32, month: u32, today: NaiveDate) -> Option<MonthGrid> {
-    build_month_grid_with_feed(year, month, today, None)
+    build_month_grid_with_options(year, month, today, None, false)
 }
 
 pub fn build_month_grid_with_feed(
@@ -210,9 +210,23 @@ pub fn build_month_grid_with_feed(
     today: NaiveDate,
     remote_holidays: Option<&RemoteHolidayFeed>,
 ) -> Option<MonthGrid> {
+    build_month_grid_with_options(year, month, today, remote_holidays, false)
+}
+
+pub fn build_month_grid_with_options(
+    year: i32,
+    month: u32,
+    today: NaiveDate,
+    remote_holidays: Option<&RemoteHolidayFeed>,
+    start_on_sunday: bool,
+) -> Option<MonthGrid> {
     let first_day = NaiveDate::from_ymd_opt(year, month, 1)?;
-    let offset_from_mon = first_day.weekday().num_days_from_monday() as i64;
-    let start_date = first_day - chrono::Duration::days(offset_from_mon);
+    let offset = if start_on_sunday {
+        first_day.weekday().num_days_from_sunday() as i64
+    } else {
+        first_day.weekday().num_days_from_monday() as i64
+    };
+    let start_date = first_day - chrono::Duration::days(offset);
 
     let mut days = Vec::with_capacity(42);
     for i in 0..42 {
@@ -227,4 +241,24 @@ pub fn build_month_grid_with_feed(
     }
 
     Some(MonthGrid { year, month, days })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_month_grid_start_monday_vs_sunday() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        let grid_mon = build_month_grid_with_options(2026, 12, today, None, false).unwrap();
+        assert_eq!(grid_mon.days.len(), 42);
+        assert_eq!(grid_mon.days[0].weekday_vi, "Thứ Hai");
+        assert_eq!(grid_mon.days[6].weekday_vi, "Chủ Nhật");
+
+        let grid_sun = build_month_grid_with_options(2026, 12, today, None, true).unwrap();
+        assert_eq!(grid_sun.days.len(), 42);
+        assert_eq!(grid_sun.days[0].weekday_vi, "Chủ Nhật");
+        assert_eq!(grid_sun.days[1].weekday_vi, "Thứ Hai");
+        assert_eq!(grid_sun.days[6].weekday_vi, "Thứ Bảy");
+    }
 }

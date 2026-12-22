@@ -158,13 +158,16 @@
               <span class="legend-item"><span class="dot dot-holiday"></span>Nghỉ lễ</span>
               <span class="legend-item"><span class="dot dot-note"></span>Ghi chú</span>
             </div>
+            <button id="btn-week-start" class="btn btn-xs btn-soft btn-week-start" type="button" title="Đổi ngày đầu tuần: Thứ 2 → Chủ Nhật hoặc Chủ Nhật → Thứ 7">
+              T2 → CN
+            </button>
             <button id="btn-today" class="btn btn-today-outline" type="button" title="Quay về ngày hôm nay (Phím T)">
               Về hôm nay
             </button>
           </div>
         </div>
 
-        <div class="weekdays-row">
+        <div id="weekdays-row" class="weekdays-row">
           <div class="monday">T2</div>
           <div>T3</div>
           <div>T4</div>
@@ -263,6 +266,13 @@
           Cài đặt &amp; Quản lý ghi chú
           <span id="badge-total-notes" class="seg-badge">0</span>
         </h2>
+        <label class="week-start-setting" title="Chọn ngày đầu tuần hiển thị trên lưới lịch">
+          <span>Ngày đầu tuần:</span>
+          <select id="select-week-start" class="select-control">
+            <option value="mon">Thứ 2 → Chủ Nhật (T2–CN)</option>
+            <option value="sun">Chủ Nhật → Thứ 7 (CN–T7)</option>
+          </select>
+        </label>
       </div>
 
       <section class="archive-summary">
