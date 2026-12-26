@@ -79,8 +79,9 @@ fn position_bottom_right(app: &AppHandle, width_logical: f64, height_logical: f6
     Some(PhysicalPosition::new(x, y))
 }
 
-/// Mở mới hoặc cập nhật cửa sổ Popup nhắc nhở gọn ở góc dưới bên phải màn hình
-pub fn show_or_update_popup(app: &AppHandle, payload: &ReminderPopupPayload) {
+/// Mở mới hoặc cập nhật cửa sổ Popup nhắc nhở gọn ở góc dưới bên phải màn hình.
+/// Lưu ý: Luôn gọi từ luồng nền (không gọi trực tiếp trong sync Tauri command) để tránh deadlock WebView2 trên Windows.
+pub fn show_or_update_popup(app: &AppHandle, payload: &ReminderPopupPayload, browser_args: &str) {
     if payload.reminders.is_empty() {
         close_popup(app);
         return;
@@ -112,7 +113,8 @@ pub fn show_or_update_popup(app: &AppHandle, payload: &ReminderPopupPayload) {
     .always_on_top(true)
     .skip_taskbar(true)
     .focused(false)
-    .visible(false);
+    .visible(false)
+    .additional_browser_args(browser_args);
 
     if let Ok(win) = builder.build() {
         if let Some(pos) = position_bottom_right(app, width, height) {

@@ -30,6 +30,28 @@ const WEBVIEW_ARGS_NORMAL: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmar
 
 const WEBVIEW_ARGS_LOW_RAM: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,MediaRouter,OptimizationHints,InterestFeedContentSuggestions --disable-background-networking --disable-component-update --disable-extensions --disable-sync --disable-default-apps --disable-domain-reliability --disable-gpu --disable-gpu-compositing --disable-gpu-shader-disk-cache --disable-gpu-rasterization --disable-accelerated-2d-canvas --disable-accelerated-video-decode --disable-webgl --disable-webgl2 --disable-3d-apis --renderer-process-limit=1 --js-flags=--max-old-space-size=32";
 
+fn browser_args_for_mode(low_ram: bool) -> &'static str {
+    if low_ram {
+        WEBVIEW_ARGS_LOW_RAM
+    } else {
+        WEBVIEW_ARGS_NORMAL
+    }
+}
+
+fn spawn_evaluate_reminders(app: &AppHandle, startup_bypass_time: bool, force_show: bool) {
+    let app_clone = app.clone();
+    std::thread::spawn(move || {
+        evaluate_and_dispatch_reminders(&app_clone, startup_bypass_time, force_show);
+    });
+}
+
+fn spawn_refresh_popup(app: &AppHandle) {
+    let app_clone = app.clone();
+    std::thread::spawn(move || {
+        refresh_active_popup_after_action(&app_clone);
+    });
+}
+
 struct TrayChecks {
     desktop_mode: CheckMenuItem<Wry>,
     locked: CheckMenuItem<Wry>,
@@ -682,7 +704,8 @@ fn create_note(
         let store = lock_store(&state)?;
         store.create_note(&draft).map_err(|e| e.to_string())?
     };
-    evaluate_and_dispatch_reminders(&app, false, false);
+    // Chạy kiểm tra nhắc nhở trên luồng nền riêng (KHÔNG tạo WebviewWindow đồng bộ trên main thread gây deadlock Windows)
+    spawn_evaluate_reminders(&app, false, false);
     Ok(note)
 }
 
@@ -696,7 +719,7 @@ fn update_note(
         let store = lock_store(&state)?;
         store.update_note(&update).map_err(|e| e.to_string())?
     };
-    evaluate_and_dispatch_reminders(&app, false, false);
+    spawn_evaluate_reminders(&app, false, false);
     Ok(note)
 }
 
@@ -706,7 +729,7 @@ fn delete_note(id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<()
         let store = lock_store(&state)?;
         store.delete_note(id).map_err(|e| e.to_string())?;
     }
-    refresh_active_popup_after_action(&app);
+    spawn_refresh_popup(&app);
     Ok(())
 }
 
@@ -726,7 +749,7 @@ fn toggle_done_note(
         let store = lock_store(&state)?;
         store.toggle_done(id).map_err(|e| e.to_string())?
     };
-    refresh_active_popup_after_action(&app);
+    spawn_refresh_popup(&app);
     let _ = app.emit("notes-updated", ());
     Ok(note)
 }
@@ -758,7 +781,7 @@ fn save_reminder_settings(
             *cur = None;
         }
     } else {
-        evaluate_and_dispatch_reminders(&app, false, false);
+        spawn_evaluate_reminders(&app, false, false);
     }
     Ok(saved)
 }
@@ -791,7 +814,7 @@ fn snooze_reminder(
             .snooze_reminder(note_id, Local::now(), minutes)
             .map_err(|e| e.to_string())?;
     }
-    refresh_active_popup_after_action(&app);
+    spawn_refresh_popup(&app);
     Ok(())
 }
 
@@ -814,7 +837,7 @@ fn dismiss_reminder(
             .dismiss_reminder_for_day(note_id, Local::now().date_naive())
             .map_err(|e| e.to_string())?;
     }
-    refresh_active_popup_after_action(&app);
+    spawn_refresh_popup(&app);
     Ok(())
 }
 
@@ -868,7 +891,7 @@ fn complete_reminder_note(
             .map_err(|e| e.to_string())?;
     }
     let _ = app.emit("notes-updated", ());
-    refresh_active_popup_after_action(&app);
+    spawn_refresh_popup(&app);
     Ok(())
 }
 
@@ -895,7 +918,14 @@ fn test_reminder_popup(app: AppHandle, state: State<'_, AppState>) -> Result<(),
     if let Ok(mut cur) = state.current_popup.lock() {
         *cur = Some(payload.clone());
     }
-    reminder::show_or_update_popup(&app, &payload);
+    let app_clone = app.clone();
+    std::thread::spawn(move || {
+        reminder::show_or_update_popup(
+            &app_clone,
+            &payload,
+            browser_args_for_mode(payload.low_ram_mode),
+        );
+    });
     Ok(())
 }
 
@@ -1552,7 +1582,7 @@ fn evaluate_and_dispatch_reminders(
         if let Ok(mut cur) = state.current_popup.lock() {
             *cur = Some(payload.clone());
         }
-        reminder::show_or_update_popup(app, &payload);
+        reminder::show_or_update_popup(app, &payload, browser_args_for_mode(payload.low_ram_mode));
     }
 }
 
@@ -1610,7 +1640,7 @@ fn refresh_active_popup_after_action(app: &AppHandle) {
         .get_webview_window(reminder::REMINDER_WINDOW_LABEL)
         .is_some()
     {
-        reminder::show_or_update_popup(app, &payload);
+        reminder::show_or_update_popup(app, &payload, browser_args_for_mode(payload.low_ram_mode));
     }
 }
 

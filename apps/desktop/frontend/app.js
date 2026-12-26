@@ -479,7 +479,7 @@
   function openNoteForm(focusTitle = true) {
     els.formModeTitle.textContent =
       state.editingNoteId !== null ? "Chỉnh sửa ghi chú" : "Thêm ghi chú mới";
-    if (!els.noteDate.value) {
+    if (state.editingNoteId === null || !els.noteDate.value) {
       els.noteDate.value = state.selectedDate || state.today;
     }
     const activeDate = els.noteDate.value || state.selectedDate;
@@ -1636,8 +1636,11 @@
       }
     });
 
+    let isSavingNote = false;
     els.noteForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isSavingNote) return;
+
       const title = els.noteTitle.value.trim();
       if (!title) {
         showToast("Vui lòng nhập tiêu đề ghi chú");
@@ -1645,11 +1648,24 @@
         return;
       }
 
-      const targetDate = els.noteDate.value || state.selectedDate || state.today;
+      const targetDate = (els.noteDate.value || state.selectedDate || state.today || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+        showToast("Ngày ghi chú không hợp lệ — vui lòng chọn lại ngày");
+        els.noteDate.focus();
+        return;
+      }
+
       const reminderEnabled = els.noteReminderEnabled.checked;
       const reminderTime = reminderEnabled && els.noteReminderTime.value ? els.noteReminderTime.value : null;
       const remindBeforeDays = reminderEnabled ? parseInt(els.noteRemindBefore.value, 10) || 0 : 0;
       const movedDate = targetDate !== state.selectedDate;
+
+      const saveBtn = document.getElementById("btn-save-note");
+      isSavingNote = true;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Đang lưu...";
+      }
 
       try {
         if (state.editingNoteId !== null) {
@@ -1693,7 +1709,7 @@
               : "Đã lưu ghi chú mới"
           );
         }
-        if (movedDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+        if (movedDate) {
           const [ty, tm] = targetDate.split("-").map(Number);
           state.viewYear = ty;
           state.viewMonth = tm;
@@ -1702,7 +1718,13 @@
         closeNoteForm();
         await reloadAll();
       } catch (err) {
-        showToast(`Lỗi: ${err}`);
+        showToast(`Lỗi lưu ghi chú: ${err}`);
+      } finally {
+        isSavingNote = false;
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Lưu ghi chú";
+        }
       }
     });
 
