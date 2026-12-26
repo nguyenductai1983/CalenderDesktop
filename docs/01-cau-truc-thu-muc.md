@@ -58,7 +58,8 @@ CalenderDesktop/
 │   ├── README.md
 │   ├── 01-cau-truc-thu-muc.md
 │   ├── 02-phan-tich-tinh-nang-va-flowchart.md
-│   └── 03-hoc-rust-tu-du-an-nay.md
+│   ├── 03-hoc-rust-tu-du-an-nay.md
+│   └── 04-huong-dan-phat-hanh-release.md
 │
 ├── .github/
 │   └── workflows/

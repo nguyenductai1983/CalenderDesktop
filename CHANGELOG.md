@@ -4,7 +4,17 @@ Tài liệu ghi lại toàn bộ các tính năng mới, cải tiến giao diệ
 
 ---
 
-## [v0.3.5] - 2026-12-19 *(Bản mới nhất)*
+## [v0.3.9] - 2026-12-26 *(Bản mới nhất)*
+
+### Sửa lỗi quan trọng & Tài liệu
+- **Sửa triệt để lỗi treo / không lưu được ghi chú trên Windows**: Tách việc kiểm tra và mở cửa sổ Popup nhắc nhở sang luồng nền riêng (tránh deadlock WebView2 khi lưu ghi chú cho hôm nay hoặc bấm *Thử thông báo*).
+- **Đồng bộ tham số WebView2 cho cửa sổ Popup nhắc nhở**: Đảm bảo cửa sổ `"reminder-popup"` dùng cùng cấu hình `additional_browser_args` với cửa sổ chính (khắc phục lỗi môi trường WebView2 `0x8007139F`).
+- **Tăng độ ổn định biểu mẫu ghi chú**: Chuyển kiểm tra ngày & tiêu đề sang JavaScript rõ ràng (không bị kẹt ngầm bởi HTML5 validation), tự khóa nút khi đang lưu để tránh tạo trùng ghi chú.
+- **Bổ sung hướng dẫn phát hành Release**: Thêm tài liệu chi tiết quy trình tạo bản phát hành & CI/CD tại `docs/04-huong-dan-phat-hanh-release.md`.
+
+---
+
+## [v0.3.5 – v0.3.8] - 2026-12-19 – 2026-12-22
 
 ### Tính năng mới & Tối ưu quan trọng
 - **Tự cập nhật tại chỗ cho bản Portable**: Khi chạy bản Portable `.exe`, bấm **Cập nhật tự động ngay** sẽ tự tải bản mới, kiểm tra tệp hợp lệ, tự thay thế tệp `.exe` cũ và khởi động lại ngay — không cần chạy trình cài đặt, giữ nguyên `data\notes.db`, shortcut và Autostart.

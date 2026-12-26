@@ -242,3 +242,7 @@ Bạn có thể thử chỉnh sửa ngay trên dự án này và chạy `cargo t
 - **Đừng ngại thông báo lỗi của `rustc` (trình biên dịch Rust):** Trình biên dịch Rust nổi tiếng là "người thầy tận tâm nhất" — nó không chỉ chỉ rõ dòng lỗi mà thường gợi ý luôn cách sửa chính xác.
 - **Đọc code theo thứ tự từ đơn giản đến phức tạp:**
   `text.rs` → `models.rs` → `holidays.rs` → `lunar.rs` → `almanac.rs` → `db.rs` → `repository.rs` → `day_icon.rs` → `updater.rs` → `platform.rs` → `reminder.rs` → `main.rs`.
+
+---
+
+👉 **Tiếp theo:** Đọc **[04 — Hướng dẫn Tạo bản Release & Phát hành](04-huong-dan-phat-hanh-release.md)** để biết cách đóng gói, đẩy tag GitHub Actions và phát hành bản cập nhật tới người dùng!

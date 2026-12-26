@@ -20,10 +20,12 @@
 - **Nhắc nhở tự động khi đến ngày / đúng giờ**:
   - Đặt giờ nhắc cụ thể (`HH:MM`) hoặc dùng giờ nhắc mặc định đầu ngày (`08:00`), tùy chọn **nhắc trước 1 ngày / 3 ngày** cho các sự kiện quan trọng & ngày Âm lịch.
   - **Popup nhắc nhở nổi gọn góc dưới phải màn hình** (đồng bộ Sáng/Tối, không cướp con trỏ gõ phím, phát chuông nhẹ offline tùy chọn) với nút **✓ Đã xong**, **⏰ Hoãn 15p / 1h**, **Mở xem** và **Thử thông báo** trong cài đặt.
-- **Tìm kiếm & Sao lưu nhanh**: Nhấn `Ctrl+F` (hoặc `Ctrl+K`) tìm kiếm tiếng Việt có dấu và không dấu; xuất/nhập tệp sao lưu `.json` chỉ với 1 chạm.
+- **Cửa sổ con soạn ghi chú thoáng rộng**: Dùng chung hộp thoại nổi cho cả Cửa sổ thường lẫn Ghim nền, hỗ trợ **đổi ngày trực tiếp** khi dời lịch và phím tắt **`Ctrl + Enter`** lưu nhanh.
+- **Tự động sao lưu ngầm & Tìm kiếm nhanh**: Nhấn `Ctrl+F` (hoặc `Ctrl+K`) tìm kiếm tiếng Việt có dấu và không dấu; tự động sao lưu ngầm 1 bản/ngày (giữ 7 bản gần nhất trong `data\backups\`), có nút **Mở thư mục dữ liệu** và xuất/nhập `.json` thủ công.
 
 ### 3. Chế độ kép linh hoạt & Giao diện cá nhân hóa
-- **Chế độ Cửa sổ đầy đủ**: Tối ưu cho cả màn hình laptop `1366×768`, tích hợp màn hình **Lịch** cùng nút **Cài đặt** (quản lý ghi chú, nhắc nhở và đồng bộ).
+- **Chế độ Cửa sổ đầy đủ**: Tối ưu cho cả màn hình laptop `1366×768`, tích hợp màn hình **Lịch** (hỗ trợ đổi đầu tuần **`T2 → CN` ↔ `CN → T7`**, tô nền dịu cuối tuần) cùng nút **`⚙ Cài đặt`**.
+- **Chế độ Tiết kiệm RAM (tùy chọn trong `⚙ Cài đặt`)**: Cho phép tắt hoàn toàn tiến trình WebView2 GPU & hiệu ứng trong suốt (tự khởi động lại 1 chạm) cho máy cấu hình 4–8 GB RAM.
 - **Chế độ Ghim trên màn hình nền (Desktop Widget)**:
   - Không viền, chỉnh độ rõ/trong suốt sâu từ **1%–100%** sắc nét không mờ chữ, khởi động êm ái không chớp khung cửa sổ.
   - Nằm sát màn hình nền, **không bị ẩn khi bấm `Win + D`**, giữ nguyên khả năng gõ tiếng Việt (UniKey/EVKey), có hộp soạn ghi chú nổi rộng rãi, khóa/mở kéo thả và tự nhớ vị trí – kích thước.
@@ -78,15 +80,17 @@ cargo tauri build
 
 ## Phát hành bản cập nhật tự động qua GitHub Releases
 
+> Xem hướng dẫn đầy đủ từng bước, quy ước đặt phiên bản và xử lý lỗi tại **[docs/04-huong-dan-phat-hanh-release.md](docs/04-huong-dan-phat-hanh-release.md)**.
+
 Sử dụng sẵn script phát hành nhanh (tự cập nhật phiên bản trong `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, commit, tag và push):
 
 ```bash
 # Trên Linux / macOS / Git Bash
-./release.sh 0.3.3
+./release.sh 0.3.9
 
 # Hoặc trên Windows Command Prompt
-release.bat 0.3.3
+release.bat 0.3.9
 ```
 
-- **GitHub Actions** ([build-windows.yml](.github/workflows/build-windows.yml)) tự động chạy Unit Test, đóng gói bộ cài Windows (`.msi`, NSIS `setup.exe` kèm hook tự tắt app đang chạy, bản Portable `.exe`) và tạo **GitHub Release** mới nhất.
-- Ứng dụng trên máy người dùng sẽ tự kiểm tra bản mới, hiển thị huy hiệu cập nhật trên thanh tiêu đề và hỗ trợ **Tải & Cài đặt ngay** (tự thoát app cũ để bộ cài ghi đè êm ái, giữ nguyên toàn bộ ghi chú).
+- **GitHub Actions** ([build-windows.yml](.github/workflows/build-windows.yml)) tự động chạy Unit Test, đóng gói bộ cài Windows (`.msi`, NSIS `setup.exe` kèm hook tự tắt app đang chạy, bản Portable `.exe` không cần DLL) và tạo **GitHub Release** mới nhất.
+- Ứng dụng trên máy người dùng tự kiểm tra bản mới: **bản Portable tự thay thế tại chỗ & khởi động lại ngay** không cần trình cài đặt; **bản Cài đặt tự thoát app cũ và mở bộ cài**, giữ nguyên toàn bộ ghi chú.
